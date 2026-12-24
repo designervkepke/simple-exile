@@ -205,6 +205,7 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
 
   // В свёрнутой ветке считаем только те совпадения, которые видны при текущем поиске и фильтре.
   let skillMatches: ReadonlyMap<number, readonly string[]> | null = null;
+  let skillHero: string | undefined;
   const skillHints = new Map<Target, string>();
   function refreshSkill() {
     skillHints.clear();
@@ -217,7 +218,7 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
       const c = owner.get(n);
       if (c) counts.set(c, (counts.get(c) ?? 0) + 1);
     }
-    for (const [c, count] of counts) skillHints.set(c, `Main skill · ${count} of ${c.members.length} nodes`);
+    for (const [c, count] of counts) skillHints.set(c, `${skillHero ?? 'Main skill'} · ${count} of ${c.members.length} nodes match the skill`);
   }
 
   let sample: GraphSample | null = null;
@@ -606,8 +607,10 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
       ctx.textBaseline = 'middle';
       ctx.font = '600 108px "Palatino Linotype", Palatino, Georgia, serif';
       for (const n of starts) {
-        ctx.fillStyle = indexOf.get(n) === build.start ? '#ffcf4d' : '#b9a67a';
-        (n.n ?? '').split(' / ').forEach((name, i, all) => ctx.fillText(name, n.x * .7, n.y * .76 + (i - (all.length - 1) / 2) * 130));
+        (n.n ?? '').split(' / ').forEach((name, i, all) => {
+          ctx.fillStyle = name === skillHero ? '#ff80cf' : !skillHero && indexOf.get(n) === build.start ? '#ffcf4d' : '#b9a67a';
+          ctx.fillText(name, n.x * .7, n.y * .76 + (i - (all.length - 1) / 2) * 130);
+        });
       }
     }
     // Кольца вокруг взятых узлов и старта, чтобы сборка читалась на любом масштабе
@@ -848,8 +851,9 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
       point(hover, last.x, last.y, true);
       draw();
     },
-    setSkill(matches: ReadonlyMap<number, readonly string[]> | null) {
+    setSkill(matches: ReadonlyMap<number, readonly string[]> | null, hero?: string) {
       skillMatches = matches;
+      skillHero = hero;
       refreshSkill();
       point(hover, last.x, last.y, true);
       draw();

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { byName, fitsWeapon, gems, weapons, type Gem, type SkillFocus } from '@/lib/skill-focus';
+import { byName, fitsWeapon, gems, weapons, type Gem } from '@/lib/skill-focus';
+import type { SkillPreview } from '@/lib/skill-preview';
 import Hint from './Hint';
 import styles from './Planner.module.css';
 
@@ -19,12 +20,15 @@ export function savedSkill(): Selection {
 
 interface Props {
   choice: Selection;
-  focus: SkillFocus | null;
+  preview: SkillPreview | null;
+  all: boolean;
+  onAll: (all: boolean) => void;
   onChange: (selection: Selection) => void;
 }
 
 /** The query is a draft. Only choosing a catalogue entry changes the tree. */
-export default function SkillPicker({ choice, focus, onChange }: Props) {
+export default function SkillPicker({ choice, preview, all, onAll, onChange }: Props) {
+  const focus = preview?.focus;
   const { name, weapon } = choice;
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(0);
@@ -55,7 +59,9 @@ export default function SkillPicker({ choice, focus, onChange }: Props) {
         <label htmlFor="plan-gem">Main skill</label>
         <Hint title="Main skill">
           <p>Search {gems.length} active skill gems by name or tag. Picking a weapon first limits the list to compatible gems. Clear both fields to start over.</p>
-          <p>Pink rings mark passives whose effects match the gem and weapon. Hover for the matching modifiers. In Simple view a ring can represent a whole branch. Press Build it to replace your current route.</p>
+          <p>Pink rings show matching passives within your point budget. Each passive is priced separately. Ties with another class start count as nearby.</p>
+          <p>The preview includes nearby passives, your allocated matches and those seen in the selected league for this class or ascendancy. Continue measures from kept nodes. Show all removes the distance and sample filters.</p>
+          <p>Hover to see the matching effects. In Simple view a ring can represent a whole branch. Changing the preview leaves your current build intact.</p>
           <p>Build it looks for these bonuses, travel paths and defences. League data covers the whole ascendancy, so a good match can be taken even if missing from the sample.</p>
           <p>These are potential benefits. Gear, supports, damage conversion and combat conditions can change the result. Gem data from <a href="https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/v0.27.0" target="_blank" rel="noreferrer">PoB 2 v0.27.0</a>.</p>
         </Hint>
@@ -94,11 +100,17 @@ export default function SkillPicker({ choice, focus, onChange }: Props) {
         </select>
       </div>
       <div role="status" className={styles.skillStatus}>
-        {focus ? <>
+        {preview && focus ? <>
           <span>{focus.gem.tags.join(' · ')}</span>
-          <p>{focus.matches.size ? focus.matches.size + ' matching passives' : 'No direct matches. Try a different skill or add features.'}</p>
+          <p id="skill-coverage">{preview.hero && !all ? preview.hero + ' · ' + preview.matches.size + ' / ' : ''}{focus.matches.size} matching passives</p>
+          {preview.hero && !all && !preview.matches.size && focus.matches.size > 0 &&
+            <span>No class matches in range. Increase points or show all.</span>}
         </> : weapon && <span>{gems.filter(g => fitsWeapon(g, weapon)).length} compatible gems</span>}
       </div>
+      {preview?.hero && <label className={styles.allMatches}>
+        <input id="plan-all-matches" type="checkbox" checked={all} onChange={e => onAll(e.target.checked)} />
+        Show all skill matches
+      </label>}
     </div>
   );
 }

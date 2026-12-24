@@ -24,6 +24,16 @@ Search **Main skill** by name or tag, then click a result or press Enter. The pi
 
 Pink rings mark passives with a matching effect. In Simple view, hover a branch to see the number of matches and expand it for the individual effects. Teal shows the league sample. Gold shows allocated passives. Changing the gem or weapon immediately updates the preview. **Build it** calculates a route. **Continue my current build** keeps allocated nodes. The game export contains the resulting passives in order.
 
+### Class highlights
+
+Choose **I play as** to narrow the pink rings. The counter shows the number of highlighted candidates and the total matching modifiers by passive. The planner uses the selected class's version of the starting nodes, even for classes that share a start. With no class selected or **Show all skill matches** checked, the preview shows every match.
+
+- A breadth-first search measures the fewest passive points required to reach each candidate separately. It skips other starts, masteries and unrequested keystones. A candidate must fit within **Points**. When continuing a build, retained nodes are free starting positions and only the remaining budget is available.
+- A candidate is nearby if it costs no more to reach from this start or kept tree than from the closest class start. Ties are included. A matching allocation on the current start or a passive seen in the selected league can extend this region within the budget.
+- Selecting an ascendancy uses its sample. Custom pools the selected class's ascendancies in the selected league for the preview only. Without sample data the preview still uses distance and existing allocations. The samples cover all playstyles, so seeing a passive in the sample does not mean it was used with the same gem.
+
+The preview filter never changes the skill matches passed to the solver, the current tree or the export. A new build can reach further for useful passives and those allocations will then appear in the preview.
+
 The static catalogue contains 290 engravable skill and spirit gems and 19 equipment choices from [Path of Building 2 v0.27.0](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/fe64d19f40608af7595d4a737441c7651aa33e2f/src/Data). Gem and skill data © Grinding Gear Games. To regenerate it, run `npm run data:skills` or `npm run data:skills -- path/to/PoB/src` with a local directory containing Data. The importer checks the pinned input files. Support gems and tier-zero grants from equipment or ascendancies are excluded.
 
 `lib/skill-focus.ts` checks each modifier separately against the gem, its effects, its summons and equipment restrictions. A modifier may affect one part of a skill. The matcher skips many conditional effects and cannot infer actual gear, support gems, conversions or combat state. An untyped attack can benefit from physical damage if the weapon has physical damage. Keystones still require manual selection.

@@ -8,6 +8,7 @@ import ascendancies from '@/lib/ascendancies.json';
 import { getSample, type GraphSample, type Ladder, type Mode } from '@/lib/graph';
 import { importance, makeBuild } from '@/lib/planner';
 import { skillFocus } from '@/lib/skill-focus';
+import { classUsage, skillPreview, type SkillPreview } from '@/lib/skill-preview';
 import SkillPicker, { noSkill, savedSkill } from './SkillPicker';
 import type { Side, TreeData } from '@/lib/tree-types';
 import BonusList from './BonusList';
@@ -23,7 +24,7 @@ interface Props {
   /** какой класс из стоящих на этом старте; undefined: игрок не говорил, а их там два */ classOf: (start: number) => string | undefined;
   onClass: (name: string) => void;
   onSample: (sample: GraphSample | null) => void;
-  onSkill: (matches: ReadonlyMap<number, readonly string[]> | null) => void;
+  onSkill: (preview: SkillPreview | null) => void;
   build: Build;
   /** бонусы, выбранные в фильтре: с них удобно начать */ filter: string[];
   /** Keystone, которые надо взять */ keystones: number[];
@@ -53,6 +54,7 @@ export default function Planner({ base, starts, classOf, onClass, onSample, onSk
   const [mode, setMode] = useState<Mode>('sc');
   const [selected, setSelected] = useState('');
   const [choice, setChoice] = useState(savedSkill);
+  const [allMatches, setAllMatches] = useState(false);
   const [ladder, setLadder] = useState<Ladder | 'failed' | null>(null);
   /** null: список ещё не трогали, берём бонусы из фильтра */
   const [edited, setBonuses] = useState<string[] | null>(null);
@@ -93,7 +95,7 @@ export default function Planner({ base, starts, classOf, onClass, onSample, onSk
   const choices = hero ? byClass[hero] ?? [] : [];
   const ascendancy = choices.includes(selected) ? selected : '';
   // Все 54 выборки в одном файле. Переключение лиги не вызывает сетевых запросов.
-  const needsData = !!ascendancy && ladder === null;
+  const needsData = (!!ascendancy || !!hero && !!choice.name && !allMatches) && ladder === null;
   useEffect(() => {
     if (!needsData) return;
     const request = new AbortController();
@@ -111,9 +113,18 @@ export default function Planner({ base, starts, classOf, onClass, onSample, onSk
     ? getSample(tree, ladder, mode, ascendancy) : null, [tree, ladder, mode, ascendancy]);
   useEffect(() => onSample(sample), [onSample, sample]);
   const skill = useMemo(() => choice.name ? skillFocus(tree, choice.name, choice.weapon) : null, [tree, choice]);
-  useEffect(() => onSkill(skill?.matches ?? null), [skill, onSkill]);
+  const showClass = !!skill && !!hero && !allMatches;
+  const usage = useMemo(() => {
+    if (!showClass || !hero || !ladder || ladder === 'failed') return;
+    if (!ascendancy) return classUsage(tree, ladder, mode, hero);
+    if (sample) return { name: ascendancy, mode, size: sample.size, counts: sample.counts };
+  }, [tree, ladder, mode, hero, ascendancy, showClass, sample]);
   // Продолжая сборку, тратим всё, что осталось
   const budget = kept ? POINT_LIMIT - taken : points === '' ? POINT_LIMIT : toNumber(points, POINT_LIMIT);
+  const preview = useMemo(() => skill ? skillPreview(tree, skill, {
+    start, hero, budget, build, keep: kept, keystones, usage, all: allMatches,
+  }) : null, [tree, skill, start, hero, budget, build, kept, keystones, usage, allMatches]);
+  useEffect(() => onSkill(preview), [onSkill, preview]);
   const attributes = wanted.map(text => toNumber(text, 999));
   const allSockets = base.bonuses.find(b => b.title === JEWELS)!.nodes.length;
   const limit = sockets === '' || !bonuses.includes(JEWELS) ? undefined : Math.max(1, toNumber(sockets, allSockets));
@@ -166,6 +177,7 @@ export default function Planner({ base, starts, classOf, onClass, onSample, onSk
   /** Форма как в начале. Класс у готовой сборки свой, его убираем, только пока дерево пустое */
   const touched = !!choice.name || !!choice.weapon || !!ascendancy || mode !== 'sc' || bonuses.length > 0 || keystones.length > 0 || points !== '' || wanted.some(Boolean) || damage !== 50 || kept || chosen !== null || (!taken && start !== null);
   function reset() {
+    setAllMatches(false);
     setChoice(noSkill);
     setChosen(null);
     setSelected('');
@@ -300,7 +312,8 @@ export default function Planner({ base, starts, classOf, onClass, onSample, onSk
             </> : 'No matching trees. Change league or select Custom.'}
           </div>}
         </div>
-        <SkillPicker choice={choice} focus={skill} onChange={setChoice} />
+        <SkillPicker choice={choice} preview={preview} all={allMatches} onAll={setAllMatches}
+          onChange={next => { setChoice(next); if (!next.name) setAllMatches(false); }} />
         <div className={styles.field}>
           <div className={styles.check}>
             <label>

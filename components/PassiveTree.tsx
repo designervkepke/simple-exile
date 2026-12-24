@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createRules, EMPTY, type Build } from '@/lib/build';
 import { classTree } from '@/lib/class-tree';
 import type { GraphSample } from '@/lib/graph';
+import type { SkillPreview } from '@/lib/skill-preview';
 import { orderOf } from '@/lib/order';
 import { createTreeView, type Hover } from '@/lib/tree-view';
 import { filterNodes, findNodes } from '@/lib/tree-search';
@@ -70,7 +71,7 @@ export default function PassiveTree() {
   const [base, setTree] = useState<TreeData | null>(null);
   const [hover, setHover] = useState<Hover | null>(null);
   const [sample, setSample] = useState<GraphSample | null>(null);
-  const [skill, setSkill] = useState<ReadonlyMap<number, readonly string[]> | null>(null);
+  const [skill, setSkill] = useState<SkillPreview | null>(null);
   const [failed, setFailed] = useState(false);
   const [simple, setSimple] = useState(true);
   const [query, setQuery] = useState('');
@@ -86,7 +87,7 @@ export default function PassiveTree() {
   const [now, setNow] = useState<number | null>(null);
   /** итог подбора виден, пока на дереве именно эта сборка */
   const [planned, setPlanned] = useState<{ build: Build; report: string[] } | null>(null);
-  useEffect(() => setPlanned(null), [skill]);
+  useEffect(() => setPlanned(null), [skill?.focus, skill?.hero]);
   /** Keystone для подбора и режим, в котором их выбирают на дереве */
   const [keystones, setKeystones] = useState<number[]>([]);
   const [choosing, setChoosing] = useState(false);
@@ -107,6 +108,9 @@ export default function PassiveTree() {
   };
   /** дерево выбранного класса: у некоторых часть узлов у старта своя */
   const tree = base && classTree(base, build.start === null ? undefined : classOf(build.start));
+  // Preview may already be for a different class. The saved build, its summary
+  // and its export still use the original tree until the player runs Build it.
+  const displayTree = skill?.tree ?? tree;
   function pickClass(name: string) {
     const same = rules?.starts.find(s => s.names.includes(name))?.names ?? [];
     const next = [...classes.filter(c => !same.includes(c)), name];
@@ -158,13 +162,25 @@ export default function PassiveTree() {
       node => setKeystones(list => list.includes(node) ? list.filter(k => k !== node) : [...list, node]));
     return () => { view.destroy(); viewRef.current = null; };
   }, [base, rules, change]);
-  useEffect(() => { if (tree) viewRef.current?.setNodes(tree.nodes); }, [tree]);
+  useEffect(() => { if (displayTree) viewRef.current?.setNodes(displayTree.nodes); }, [displayTree]);
   useEffect(() => viewRef.current?.setSample(sample), [base, sample]);
-  useEffect(() => viewRef.current?.setSkill(skill), [base, skill]);
+  useEffect(() => viewRef.current?.setSkill(skill?.matches ?? null, skill?.hero), [base, skill]);
+  // When previewing another class after a build, its start can be off screen.
+  // Move once on a class change, not on each edit to the budget or filter.
+  const lastHero = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const previous = lastHero.current;
+    lastHero.current = skill?.hero;
+    if (!skill?.hero || !build.taken.size || previous === skill.hero || choosing) return;
+    if (skill.start === build.start && !previous) return;
+    const area = freeArea();
+    const frame = skill.start === build.start ? build : { ...EMPTY, start: skill.start, taken: new Set(skill.matches.keys()) };
+    viewRef.current?.frame(frame, area);
+  }, [skill, build, choosing]);
 
   const allKeystones = useMemo(() => tree && new Set(tree.nodes.flatMap((n, i) => n.k === 'keystone' ? [i] : [])), [tree]);
-  const kept = useMemo(() => tree && filterNodes(tree, picked), [tree, picked]);
-  const found = useMemo(() => tree && findNodes(tree, query, simple), [tree, query, simple]);
+  const kept = useMemo(() => displayTree && filterNodes(displayTree, picked), [displayTree, picked]);
+  const found = useMemo(() => displayTree && findNodes(displayTree, query, simple), [displayTree, query, simple]);
   useEffect(() => viewRef.current?.setSimple(simple), [tree, simple]);
   useEffect(() => viewRef.current?.setOthers(others / 100), [tree, others]);
   useEffect(() => viewRef.current?.setBuilding(building), [tree, building]);
