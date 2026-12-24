@@ -6,13 +6,13 @@ import styles from './AttributeMenu.module.css';
 
 const GAP = 14, EDGE = 12;
 
-/** Меню у узла Attribute: какую характеристику он даёт */
+/** Menu of an Attribute node: which attribute it gives */
 export default function AttributeMenu({ x, y, plan, chosen, starting, startName, onChoose, onRemove, onClose }: {
   x: number;
   y: number;
   plan: Plan | null;
-  /** undefined, пока узел не взят */ chosen: Attribute | undefined;
-  /** класса ещё нет, узел выберет и его */ starting: boolean;
+  /** undefined until the node is taken */ chosen: Attribute | undefined;
+  /** no class yet, the node will choose it too */ starting: boolean;
   startName: (start: number) => string;
   onChoose: (attribute: Attribute) => void;
   onRemove: () => void;
@@ -40,7 +40,7 @@ export default function AttributeMenu({ x, y, plan, chosen, starting, startName,
   const n = plan?.nodes.length ?? 0, points = `${n} point${n === 1 ? '' : 's'}`;
   return (
     <>
-      {/* Нажатие мимо меню только закрывает его и не трогает дерево */}
+      {/* A press outside the menu only closes it and does not touch the tree */}
       <div className={styles.away} onPointerDown={onClose} onWheel={onClose} />
       <div ref={ref} className={styles.menu} role="menu" aria-label="Choose an attribute" onKeyDown={onKeyDown}>
         {chosen === undefined && plan && <p>{starting ? `Start as ${startName(plan.start)}, ${points}` : `Takes ${points}`}</p>}

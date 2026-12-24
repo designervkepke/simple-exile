@@ -2,7 +2,7 @@ import type { TreeData } from './tree-types';
 
 const cache = new WeakMap<TreeData, Map<string, TreeData>>();
 
-/** Дерево глазами класса: те же места и связи, но часть узлов у старта своя. Для одного класса всегда один и тот же объект */
+/** The tree as a class sees it: same positions and links, but some nodes near the start are its own. Always the same object for the same class */
 export function classTree(base: TreeData, name: string | undefined): TreeData {
   const own = name === undefined ? undefined : base.classes[name];
   if (!own) return base;

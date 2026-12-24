@@ -1,11 +1,11 @@
-// Simple Exile на Cloudflare: Worker только раздаёт готовый сайт из out/ по адресу simpleexile.mroya.dev.
-// Опубликовать: npm run build, затем npx wrangler deploy
+// Simple Exile on Cloudflare: the Worker only serves the built site from out/ at simpleexile.mroya.dev.
+// To publish: npm run build, then npx wrangler deploy
 {
   "name": "simple-exile",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./out" },
   "workers_dev": false,
   "preview_urls": false,
-  // Cloudflare сам ведёт запись DNS и сертификат
+  // Cloudflare manages the DNS record and certificate itself
   "routes": [{ "pattern": "simpleexile.mroya.dev", "custom_domain": true }]
 }

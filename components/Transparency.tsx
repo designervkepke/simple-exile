@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 
-/** Насколько приглушены узлы вне сборки, фильтра и поиска. Храним яркость, показываем прозрачность */
-export default function Transparency({ className, light, onLight }: { className: string; /** яркость в процентах, от 10 до 100 */ light: number; onLight: (percent: number) => void }) {
+/** How much nodes outside the build, filter and search are dimmed. We store brightness and show transparency */
+export default function Transparency({ className, light, onLight }: { className: string; /** brightness in percent, from 10 to 100 */ light: number; onLight: (percent: number) => void }) {
   const value = 100 - light;
   return (
     <label className={className}>

@@ -3,16 +3,16 @@ import type { TreeData } from './tree-types';
 
 export interface SummaryGroup { title: string; lines: string[] }
 
-/** Числа, которые можно складывать: не срок и не расстояние. То же правило в scripts/build-tree.py у кластеров */
+/** Numbers that can be added up: not a duration and not a distance. scripts/build-tree.py has the same rule for clusters */
 const AMOUNT = /\d+(?:\.\d+)?(?![\d.]| ?(?:seconds?|metres?)\b)/g;
-/** То же число, но не внутри идентификатора разметки [Id|Текст] */
+/** The same number, but not inside a markup id [Id|Text] */
 const OUTSIDE_ID = new RegExp(`(\\[[^\\]|]*\\|)|${AMOUNT.source}`, 'g');
 const plain = (text: string) => text.replace(/\[(?:[^\]|]*\|)?([^\]]*)\]/g, '$1');
-/** В одном эффекте GGG бывает несколько строк; строка с маленькой буквы или после «up to» продолжает предыдущую */
+/** One GGG effect can have several lines; a line that starts with a lowercase letter or follows “up to” continues the previous one */
 export const linesOf = (effect: string) => effect.split(/(?<!up to)\n(?=[[A-Z0-9+-])/);
 const FLAT = /^\+\d+ to (all Attributes|(Strength|Dexterity|Intelligence)( and (Strength|Dexterity|Intelligence))?)$/;
 
-/** Все бонусы сборки: одинаковые сложены и разложены по группам фильтра */
+/** All bonuses of the build: equal ones are added up and sorted into the filter's groups */
 export function summarize(tree: TreeData, build: Build): SummaryGroup[] {
   const sums = new Map<string, { line: string; sum: number; count: number; canSum: boolean }>();
   const keystones: string[] = [];
@@ -24,9 +24,9 @@ export function summarize(tree: TreeData, build: Build): SummaryGroup[] {
     if (build.attributes.has(i)) continue;
     for (const line of (n.s ?? []).flatMap(linesOf)) {
       const text = plain(line);
-      if (FLAT.test(text)) continue;            // характеристики считаем отдельно вместе с узлами Attribute
+      if (FLAT.test(text)) continue;            // attributes are counted separately, together with Attribute nodes
       const numbers = text.match(AMOUNT) ?? [];
-      // more и less перемножаются, а при нескольких числах неясно, какое складывать
+      // more and less multiply, and with several numbers it is unclear which one to add
       const canSum = numbers.length === 1 && !/\b(more|less)\b/.test(text);
       const key = canSum ? text.replace(AMOUNT, '#') : text;
       const same = sums.get(key) ?? { line, sum: 0, count: 0, canSum };

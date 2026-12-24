@@ -9,7 +9,7 @@ const serif = Source_Serif_4({ subsets: ['latin'], axes: ['opsz'], variable: '--
 export const metadata: Metadata = {
   title: 'Simple Exile: Path of Exile 2 Passive Tree',
   description: 'A beginner-friendly passive skill tree for Path of Exile 2',
-  robots: { index: false, follow: false },   // пока не для поисковиков; то же самое в public/_headers
+  robots: { index: false, follow: false },   // not for search engines yet; same in public/_headers
 };
 
 export const viewport: Viewport = { themeColor: '#07090c' };

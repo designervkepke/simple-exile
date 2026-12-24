@@ -9,14 +9,14 @@ body { --font: var(--font-inter), "Segoe UI", system-ui, sans-serif; --serif: va
 
 * { scrollbar-width: thin; scrollbar-color: #3a3527 transparent; }
 
-/* Ползунки: --at это доля от 0 до 1, до неё линия светлая */
+/* Sliders: --at is a share from 0 to 1, the line is light up to it */
 input[type="range"] { --track: linear-gradient(to right, var(--gold-text) calc(8px + (100% - 16px) * var(--at, 0)), #2b2c30 0); appearance: none; background: none; }
 input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--track); }
 input[type="range"]::-moz-range-track { height: 2px; background: var(--track); }
 input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -7px; border-radius: 50%; background: var(--gold-text); }
 input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--gold-text); }
 
-/* Галочки: пустые тёмные с тонкой рамкой, выбранные золотые. Переключатель Simple view рисуется отдельно */
+/* Checkboxes: empty ones are dark with a thin border, checked ones are gold. The Simple view switch is drawn separately */
 input[type="checkbox"]:not([role="switch"]) { appearance: none; box-sizing: border-box; border: 1px solid #6b5d3e; border-radius: 2px; background: #0d0e12 center / 10px 8px no-repeat; }
 input[type="checkbox"]:not([role="switch"]):checked {
   border-color: #d9b85c; background-color: #d9b85c;

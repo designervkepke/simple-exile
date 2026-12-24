@@ -14,12 +14,12 @@ interface Props {
   onPicked: (picked: string[]) => void;
   simple: boolean;
   onSimple: (on: boolean) => void;
-  /** сколько очков потрачено */ spent: number;
-  /** сколько очков уже взято при показе прокачки; spent значит вся сборка */ now: number;
+  /** how many points are spent */ spent: number;
+  /** how many points are already taken when levelling is shown; spent means the whole build */ now: number;
   onNow: (points: number) => void;
-  /** undefined, если отменять нечего */ onUndo?: () => void;
-  /** очистить дерево; undefined, если оно уже пустое */ onClear?: () => void;
-  /** сколько узлов подошло; undefined, если ничего не ищем */ count?: number;
+  /** undefined if there is nothing to undo */ onUndo?: () => void;
+  /** clear the tree; undefined if it is already empty */ onClear?: () => void;
+  /** how many nodes matched; undefined if nothing is being searched */ count?: number;
 }
 
 export default function Toolbar({ bonuses, query, onQuery, picked, onPicked, simple, onSimple, spent, now, onNow, onUndo, onClear, count }: Props) {
@@ -27,7 +27,7 @@ export default function Toolbar({ bonuses, query, onQuery, picked, onPicked, sim
   const barRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  // Клик мимо панели и Escape закрывают список
+  // A click outside the panel and Escape close the list
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { if (!barRef.current?.contains(e.target as Node)) setOpen(false); };

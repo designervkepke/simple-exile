@@ -2,9 +2,10 @@
   box-sizing: border-box; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 18px;
   background: var(--panel); box-shadow: var(--shadow); color: #ecdcb4; font: 15px/1.3 var(--font);
 }
-/* Только на узком экране: на широком всё это стоит над деревом и в форме */
+/* Narrow screens only: on wide ones all of this is above the tree and in the form */
 @media (min-width: 980px) { .panel { display: none; } }
 .row { display: flex; align-items: center; gap: 8px; }
+.portrait { flex: none; border: 1px solid var(--line); }
 .title { flex: 1; min-width: 0; margin: 0; color: var(--gold-text); font: 600 22px/1.15 var(--serif); }
 .title small { display: block; margin-top: 3px; color: #b9a67a; font: 13px/1.2 var(--font); }
 .select { flex: 1; min-width: 0; }

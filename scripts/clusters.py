@@ -1,12 +1,12 @@
-"""Названия и пояснения веток для упрощённого вида. Править можно свободно, затем: npm run data
+"""Names and explanations of branches for the simple view. Edit freely, then run: npm run data
 
-THEMES: по названиям мелких узлов ветки определяется её тема. Порядок важен: сначала частное, потом общее.
-        (что искать, название, пояснение)
-CUSTOM: отдельное название для конкретной ветки, ключ - любое её значимое умение (notable).
+THEMES: the names of a branch's small nodes decide its theme. The order matters: specific first, then general.
+        (what to look for, name, explanation)
+CUSTOM: a separate name for a particular branch, the key is any of its notables.
 """
 
 THEMES = [
-    # Защита от эффектов: раньше самих эффектов, иначе «Curse Effect on you» попадёт в Curses
+    # Protection from effects: before the effects themselves, otherwise “Curse Effect on you” would end up in Curses
     (r"Critical Damage and reduced", "Critical Hits", "Make your critical hits stronger"),
     (r"Damage against Ailments|^Elemental$", "Ailments", "Stronger ailments: lasting effects like bleeding, burning and shock"),
     (r"Surrounded", "Surrounded", "Get stronger while enemies surround you"),
@@ -15,7 +15,7 @@ THEMES = [
     (r"Slow Effect on You|Reduced Slows|Movement Penalty", "Slow Defence", "Get slowed down less"),
     (r"(Shock|Chill|Ignite) Effect on You|Freeze and Chill Resistance|Freeze Threshold|Ailment Threshold|Ignite Magnitude on You", "Ailment Defence", "Resist being frozen, shocked and set on fire"),
     (r"Debuff Expiry", "Debuff Expiry", "Harmful effects on you end sooner"),
-    # Оружие
+    # Weapons
     (r"Quarterstaff", "Quarterstaff", "Get stronger with quarterstaves"),
     (r"Crossbow|Bolt Speed", "Crossbow", "Get stronger with crossbows"),
     (r"\bBow\b|Quiver|Arrow", "Bow", "Get stronger with bows"),
@@ -28,7 +28,7 @@ THEMES = [
     (r"Two Handed", "Two-Handed", "Get stronger with two-handed weapons"),
     (r"One Handed", "One-Handed", "Get stronger with one-handed weapons"),
     (r"Dual Wield", "Dual Wielding", "Get stronger with a weapon in each hand"),
-    # Умения и существа
+    # Skills and creatures
     (r"Ballista", "Ballista", "Make your ballistas stronger"),
     (r"Totem", "Totems", "Make your totems stronger"),
     (r"Trap", "Traps", "Stronger traps: you throw them first and they go off later"),
@@ -69,7 +69,7 @@ THEMES = [
     (r"Sand Disk", "Sand Disks", "Bigger sand disks: flying blades of sand from your sword skills"),
     (r"Jagged Ground", "Jagged Ground", "Jagged ground lasts longer: it slows enemies standing on it"),
     (r"Ambush", "Ambush", "Hit harder with ambushing skills"),
-    # Фласки и заряды
+    # Flasks and charges
     (r"Charm", "Charms", "Better charms: they protect you by themselves when danger comes"),
     (r"Life Flask", "Life Flasks", "Get more out of your life flasks"),
     (r"Mana Flask", "Mana Flasks", "Get more out of your mana flasks"),
@@ -78,7 +78,7 @@ THEMES = [
     (r"Frenzy Charge", "Frenzy Charges", "Better frenzy charges: you collect them and some skills spend them"),
     (r"Power Charge", "Power Charges", "Better power charges: you collect them and some skills spend them"),
     (r"Charge Duration", "Charges", "The charges you collect to spend on skills last longer"),
-    # Состояния врагов
+    # Enemy states
     (r"Armour Br(eak|oken)", "Armour Break", "Break enemy armour faster"),
     (r"Bleed", "Bleeding", "Make enemies bleed harder"),
     (r"Poison", "Poison", "Make your poison stronger"),
@@ -95,7 +95,7 @@ THEMES = [
     (r"Decay", "Decay", "Stronger decay: some chaos skills put it on enemies, others use it up"),
     (r"Exposure|Slow Effect|Hinder", "Slow", "Slow enemies down harder"),
     (r"Ailment|Maim", "Ailments", "Stronger ailments: lasting effects like bleeding, burning and shock"),
-    # Защита
+    # Defence
     (r"Stun(s)? .*Threshold|Stun Threshold|Stun Recovery", "Stun Defence", "Get stunned less often"),
     (r"Stun(?!ned Recently)|Knockback", "Stun", "Stun enemies faster"),
     (r"Block|Raised Shield|Shield Damage|Shield Defences", "Shield Block", "Get more out of your shield"),
@@ -108,14 +108,14 @@ THEMES = [
     (r"Armour", "Armour", "Get more out of your armour"),
     (r"Mana Leech", "Mana Leech", "Get mana back by hitting enemies"),
     (r"Resistance", "Resistances", "Take less elemental or chaos damage"),
-    # Жизнь и мана
+    # Life and mana
     (r"Life Leech|Leech and|and Leech", "Life Leech", "Get life back by hitting enemies"),
     (r"Damage from Mana", "Mana Guard", "Part of the damage you take uses up mana instead of life"),
     (r"Mana on Kill|Mana Recoup|Mana Regeneration|Mana Cost|Recover Mana", "Mana", "Get mana back faster or spend less of it"),
     (r"Recoup", "Recoup", "Slowly get back part of the damage you take"),
     (r"Life on Kill", "Life on Kill", "Get life back when you kill enemies"),
     (r"Life Regeneration|Recover Life", "Life Regeneration", "Get life back over time"),
-    # Урон
+    # Damage
     (r"Critical", "Critical Hits", "Make your critical hits stronger"),
     (r"Culling|Enemies on Low Life", "Finishing Blows", "Finish off weakened enemies"),
     (r"Fire", "Fire", "Make your fire damage stronger"),
@@ -138,7 +138,7 @@ THEMES = [
     (r"Attack", "Attack Damage", "Deal more attack damage"),
     (r"Spell", "Spell Damage", "Deal more spell damage"),
     (r"Damage", "Damage", "Deal more damage"),
-    # Прочее
+    # Other
     (r"Movement Speed|Sprint", "Movement", "Move faster"),
     (r"Reservation|Spirit", "Spirit", "Keep more persistent buffs active"),
     (r"Cooldown", "Cooldowns", "Use skills with a cooldown more often"),
@@ -173,7 +173,7 @@ CUSTOM = {
     "General Electric": ("Lightning & Shock", "Deal more lightning damage and shock enemies more easily and harder"),
     "Pin and Run": ("Pin", "Pin enemies in place faster"),
     "Stylebender": ("Physical Damage & Stun", "Deal more physical damage and stun enemies faster"),
-    # Смешанные ветки, где одной темы нет
+    # Mixed branches without a single theme
     "Overheating Blow": ("Fire & Ignite", "Deal more fire damage and set enemies on fire harder"),
     "Adaptive Skin": ("Resistances", "Resist elements and strengthen fragments, pieces that explode a moment later"),
     "Rallying Form": ("Companions", "Get stronger together with your companions and survive longer"),
@@ -196,7 +196,7 @@ CUSTOM = {
     "Electrocution": ("Lightning", "Deal more lightning damage and electrocute enemies"),
     "Honed Blade": ("Poison & Impale", "Stronger poison and impales, which store damage for a later hit to release"),
     "The Winter Owl": ("Mixed Bonuses", "A bit of accuracy, evasion and intelligence"),
-    # Ветки с двумя равными темами: в названии обе
+    # Branches with two equal themes: both are in the name
     "Precision Salvo": ("Accuracy & Attack Speed", "Hit more reliably and attack faster"),
     "Nimble Strength": ("Attack Damage & Accuracy", "Deal more attack damage and hit more reliably"),
     "Thrill of the Hunt": ("Attack Damage & Accuracy", "Deal more attack damage, hit more reliably and keep rage longer"),

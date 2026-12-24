@@ -1,8 +1,8 @@
-# Кластеры упрощённого вида
+# Clusters of the simple view
 
-Веток: 583, разных названий: 244. Файл собирается сам, правки вносятся в `scripts/clusters.py`.
+Branches: 583, distinct names: 244. This file is generated, make changes in `scripts/clusters.py`.
 
-| Название | Пояснение | Веток | Главные умения |
+| Name | Explanation | Branches | Main skills |
 |---|---|---|---|
 | Accuracy | Hit enemies more reliably | 4 | Strike True, Locked On, Finesse… |
 | Accuracy & Attack Speed | Hit more reliably and attack faster | 1 | Precision Salvo |

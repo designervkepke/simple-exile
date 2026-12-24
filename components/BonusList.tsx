@@ -2,8 +2,8 @@ import { Fragment, type ReactNode } from 'react';
 import type { BonusData } from '@/lib/tree-types';
 import styles from './BonusList.module.css';
 
-/** Все бонусы галочками по группам: в фильтре и в меню Features */
-export default function BonusList({ bonuses, picked, onPicked, extra }: { bonuses: BonusData[]; picked: string[]; onPicked: (picked: string[]) => void; /** что показать рядом с бонусом */ extra?: (title: string) => ReactNode }) {
+/** All bonuses as checkboxes by group: in the filter and in the Features menu */
+export default function BonusList({ bonuses, picked, onPicked, extra }: { bonuses: BonusData[]; picked: string[]; onPicked: (picked: string[]) => void; /** what to show next to a bonus */ extra?: (title: string) => ReactNode }) {
   const toggle = (title: string) => onPicked(picked.includes(title) ? picked.filter(t => t !== title) : [...picked, title]);
   return [...new Set(bonuses.map(b => b.group))].map(group => (
     <fieldset key={group} className={styles.group}>

@@ -1,5 +1,5 @@
 .bar { position: fixed; left: 16px; top: 16px; display: flex; flex-direction: column; gap: 8px; width: min(620px, calc(100vw - 32px)); pointer-events: none; font: 15px/1.2 var(--font); }
-.bar:has([aria-expanded="true"]) { z-index: 5; }   /* список фильтра поверх итогов и формы */
+.bar:has([aria-expanded="true"]) { z-index: 5; }   /* the filter list goes over the totals and the form */
 .bar > * { pointer-events: auto; }
 .rows { display: flex; flex-direction: column; gap: 8px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -32,12 +32,12 @@
 .order input { flex: 1; min-width: 0; height: 24px; margin: 0; cursor: pointer; }
 .order input:disabled { opacity: .4; cursor: default; }
 .order input:focus-visible, .order button:focus-visible { outline: 2px solid #f0d391; outline-offset: 1px; }
-/* Ширина постоянная, чтобы слайдер не дёргался, пока меняется число */
+/* Fixed width, so that the slider does not jump while the number changes */
 .order output { min-width: 76px; padding-right: 14px; color: var(--text); font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
 .order output:empty { display: none; }
 .order button:hover:enabled { background: #17181d; }
 .order button:disabled { color: #7d745c; cursor: default; }
-/* Полоска по нижнему краю показывает, какая часть очков потрачена */
+/* The strip along the bottom edge shows what share of points is spent */
 .points { position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-width: 136px; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .points b { color: #ffcf4d; font-weight: 600; }
 .points i { position: absolute; left: 0; bottom: 0; height: 2px; background: #ffcf4d; }
@@ -52,9 +52,9 @@
 .search:focus-visible, .button:focus-visible, .chip:focus-visible, .clear:focus-visible { outline: 2px solid #f0d391; outline-offset: 2px; }
 @media (pointer: coarse) { .chip, .clear { min-height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .switch input, .switch input::before { transition: none; } }
-/* На узком экране в строке нет места, а Clear и так виден внизу в My build */
+/* On a narrow screen the row has no room, and Clear is visible at the bottom in My build anyway */
 @media (max-width: 979px) { .wipe, .order { display: none; } .points { flex: 1 0 100%; } }
-/* На широком экране верхний ряд не переносится: сжимается поиск, а в тесноте и поля кнопок */
+/* On a wide screen the top row does not wrap: search shrinks, and when space is tight so does button padding */
 @media (min-width: 980px) {
   .rows { container-type: inline-size; }
   .row { flex-wrap: nowrap; }
@@ -71,13 +71,13 @@
     .word { display: none; }
   }
 }
-/* По центру между левым столбцом и итогами; пока экран не очень широкий, итоги стоят внизу и место есть до края */
+/* Centred between the left column and the totals; until the screen is very wide the totals are at the bottom and there is room up to the edge */
 @media (min-width: 980px) { .bar { left: 408px; right: 16px; width: auto; max-width: 720px; margin: 0 auto; } .status { align-self: center; justify-content: center; } }
 @media (min-width: 1340px) { .bar { right: 372px; } }
-/* При выборе Keystone фильтр и поиск не действуют, а на их месте стоит подсказка */
+/* While keystones are being picked the filter and search do nothing, and a hint takes their place */
 body:has([id="keystone-bar"]) .status { display: none; }
 @media (max-width: 979px) { body:has([id="keystone-bar"]) .points { display: none; } }
-/* Кнопки лежат на фоне страницы, который растворяется к дереву */
+/* The buttons sit on the page background, which fades towards the tree */
 .bar::before { content: ""; position: fixed; z-index: -1; left: 0; right: 0; top: 0; height: 230px; background: linear-gradient(#07090c 35%, rgba(7, 9, 12, .7) 65%, rgba(7, 9, 12, 0)); pointer-events: none; }
 @media (min-width: 980px) { .bar::before { left: 392px; height: 180px; } }
 @media (min-width: 1340px) { .bar::before { right: 356px; } }

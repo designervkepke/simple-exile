@@ -15,17 +15,21 @@
 
 .field { min-width: 0; margin-bottom: 20px; }
 .caption { display: flex; align-items: center; gap: 8px; min-height: 20px; margin-bottom: 6px; color: var(--muted); font-size: 14px; }
-.who { display: grid; grid-template-columns: minmax(0, 1fr) 84px; column-gap: 20px; }
-/* Класс и очки: строка с чертой вместо коробки */
+.who { display: grid; grid-template-columns: minmax(0, 1fr) 64px; column-gap: 20px; }
+.who .line { height: 54px; }
+/* Class and points: a line with a rule instead of a box */
 .line {
   box-sizing: border-box; width: 100%; height: 38px; padding: 0; border: 0; border-bottom: 1px solid #4a4638; border-radius: 0; background: none;
   color: var(--text); font: inherit; font-size: 17px;
 }
-select.line {
-  appearance: none; padding-right: 24px; cursor: pointer; text-overflow: ellipsis;
+.hero {
+  box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 0 24px 0 0; border: 0; border-bottom: 1px solid #4a4638;
+  color: var(--text); font: inherit; font-size: 17px; line-height: 1.2; text-align: left; cursor: pointer;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' fill='none' stroke='%23ecdcb4' stroke-width='1.5'%3E%3Cpath d='m1 1 7 7 7-7'/%3E%3C/svg%3E") no-repeat right center;
 }
-select.line option { background: var(--raised); }
+.hero img { flex: none; }
+.hero small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
+.hero:hover:enabled { border-color: var(--gold-text); }
 .line::placeholder { color: var(--muted); }
 .line:hover:enabled { border-color: var(--gold-text); }
 .line:disabled { opacity: .6; cursor: default; }
@@ -42,6 +46,7 @@ select.line option { background: var(--raised); }
 .choose { box-sizing: border-box; width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
 .choose:hover:enabled { border-color: #f0d391; }
 .choose[aria-pressed="true"], .choose[aria-expanded="true"] { border-color: var(--gold-text); background: #1d1a12; color: #fff3d1; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .added { margin: 8px 0 0; color: var(--muted); font-size: 14px; font-style: italic; }
 
 .go { display: flex; align-items: center; gap: 12px; }
@@ -58,7 +63,7 @@ select.line option { background: var(--raised); }
 .bar b { color: #fff3d1; font-weight: 600; }
 .bar .choose { width: auto; }
 
-/* Меню Features выезжает из-под левой панели */
+/* The Features menu slides out from under the left panel */
 .drawer {
   position: fixed; z-index: 3; left: 392px; top: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column; width: min(512px, calc(100vw - 392px)); background: var(--panel); box-shadow: var(--shadow);
   color: var(--text); font: 15px/1.35 var(--font); transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility 0s;
@@ -74,14 +79,14 @@ select.line option { background: var(--raised); }
 .list > p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
 .clear { padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-.opener:focus-visible, .close:focus-visible, .reset:focus-visible, .main:focus-visible, .choose:focus-visible, .clear:focus-visible, .line:focus-visible, .balance:focus-visible, .check input:focus-visible { outline: 2px solid #f0d391; outline-offset: 2px; }
+.hero:focus-visible, .opener:focus-visible, .close:focus-visible, .reset:focus-visible, .main:focus-visible, .choose:focus-visible, .clear:focus-visible, .line:focus-visible, .balance:focus-visible, .check input:focus-visible { outline: 2px solid #f0d391; outline-offset: 2px; }
 
-/* На широком экране форма открыта всегда. Не хватает высоты, прокручивается она, а её кнопка на виду */
+/* On a wide screen the form is always open. If there is not enough height it scrolls, and its button stays in view */
 @media (min-width: 980px) {
   .opener, .planner .close { display: none; }
   .planner, .planner[hidden] { display: block; flex: 1 1 0; min-height: 150px; }
 }
-/* На узком экране внизу тесно: кнопка встаёт в строку под поиском, форма открывается поверх всего */
+/* On a narrow screen the bottom is crowded: the button joins the row under search, and the form opens over everything */
 @media (max-width: 979px) {
   .opener { position: fixed; right: 16px; top: 70px; }
   .planner { position: fixed; z-index: 1; left: 0; top: 0; bottom: 0; width: min(392px, 100vw); padding: 24px 24px 0; box-shadow: var(--shadow); }
@@ -93,8 +98,8 @@ select.line option { background: var(--raised); }
 @media (max-width: 979px) { .bar { left: 16px; top: 124px; } }
 @media (pointer: coarse) { .check label, .reset { min-height: 44px; } .under { margin-top: 0; } .balance, .line { height: 44px; } .choose, .drawer .choose { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .drawer, .drawer[inert] { transition: none; } }
-.drawer:focus { outline: none; }   /* фокус здесь только чтобы Tab пошёл по списку */
-/* Хватает высоты, и поля стоят свободнее */
+.drawer:focus { outline: none; }   /* focus is here only so that Tab moves through the list */
+/* There is enough height, so the fields are spaced more freely */
 @media (min-width: 980px) and (min-height: 800px) {
   .planner { padding-top: 36px; }
   .planner .head { margin-bottom: 34px; }

@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "data": "python scripts/build-tree.py"
+    "data": "python scripts/build-tree.py && python scripts/ascendancies.py"
   },
   "dependencies": {
     "next": "^16.5.3",

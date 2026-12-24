@@ -1,8 +1,8 @@
-"""Бонусы для фильтра на странице. Править можно свободно, затем: npm run data
+"""Bonuses for the filter on the page. Edit freely, then run: npm run data
 
-BONUSES: группа -> {название бонуса: что искать в эффекте узла}.
-Условия вроде «while Shapeshifted» и «if you have Energy Shield» перед поиском отрезаются,
-кроме того, что перечислено в WHOLE, а эффекты для миньонов, спутников и тотемов считаются только в группе Allies.
+BONUSES: group -> {bonus title: what to look for in a node's effect}.
+Conditions such as “while Shapeshifted” and “if you have Energy Shield” are cut off before matching,
+except for what is listed in WHOLE, and effects for minions, companions and totems count only in the Allies group.
 """
 import re
 import statistics
@@ -59,7 +59,7 @@ BONUSES = {
         "Mana": r"increased (Life and )?Mana (Regeneration|Recovery)|increased (Mana )?Cost Efficiency|taken from Mana before Life|Mana gained|(increased|to) maximum (Life, )?Mana|Regenerate .*Mana|(Recover|Gain) [^,]*\bMana\b|Recouped as .*Mana|Mana Leeched|Leech .*Mana \S+ faster",
         "Spirit & Reservation": r"(increased|more) .*Reservation Efficiency|to Spirit\b|increased Spirit\b",
         "Flasks & Charms": r"Flask|Charm",
-        # «Endurance, Frenzy and Power Charge Duration» усиливает все три вида
+        # “Endurance, Frenzy and Power Charge Duration” improves all three kinds
         "Endurance Charges": r"Endurance(, Frenzy and Power)? Charge",
         "Frenzy Charges": r"Frenzy( and Power)? Charge",
         "Power Charges": r"Power Charge",
@@ -98,16 +98,16 @@ BONUSES = {
     },
 }
 
-# Здесь важно само упоминание, даже в условии: «Damage while Shapeshifted» и есть бонус для зверя. Группы целиком или отдельные бонусы
+# Here the mention itself matters, even in a condition: “Damage while Shapeshifted” is a bonus for shapeshifters. Whole groups or single bonuses
 WHOLE = {"Allies", "Weapons", "Playstyle", "Endurance Charges", "Frenzy Charges", "Power Charges", "Block", "Flasks & Charms", "Rage", "Spirit & Reservation", "Thorns"}
-# Урон по горящим врагам нужен тому, кто поджигает, а бонус за критический удар тому, кто бьёт критами. Здесь условие тоже
-# важно, но только если речь о враге, а не о том, что горишь или оглушён ты сам
+# Damage against ignited enemies is for those who ignite, and critical damage bonus is for those who crit. The condition matters here
+# too, but only if it is about the enemy and not about you being ignited or stunned
 HOSTILE = {"Effects on enemies", "Critical Hits", "Projectiles"}
 SELF = re.compile(r"while (on )?(Ignited|Chilled|Shocked)|you('ve| have| haven't)? been (Heavy )?Stunned|when Stunned|each time you've been|affected by any|against you|against Projectile|Hits taken|immunity|You are Unaffected", re.I)
 ALLIES = re.compile(r"^(Your )?(Minions?|Companions?|Totems?|Shades?|Offerings?|Allies|Ballistas?|Spectres?|Sentinels?)\b|\b(Totem|Ballista|Minion|Companion|Shade|Offering) |by Totems|Undead Minions")
-# «Enemies Frozen by you have -10% to Cold Resistance» усиливает урон холодом
+# “Enemies Frozen by you have -10% to Cold Resistance” improves cold damage
 WEAKENED = re.compile(r"^Enemies .* have -\S+ to .*Resistance")
-# Защита от яда и штрафы не усиливают яд
+# Protection from poison and penalties do not improve poison
 NOT_OFFENCE = re.compile(r"\bon you\b|^(Immune|Remove|You cannot be|Cannot be)|cannot inflict|^\S+ reduced (?!.*Movement|.*[Pp]enalty)")
 MARKUP = re.compile(r"\[(?:[^\]|]*\|)?([^\]]*)\]")
 CONDITION = re.compile(r"(?<=\S)\s(while|if|when|whenever|per|for each|for every|against|during|after|unless|based on)\b.*", re.S)
@@ -119,7 +119,7 @@ def lines_of(stats):
 
 
 def bonuses_of(stats):
-    """Какие бонусы даёт узел с такими эффектами."""
+    """Which bonuses a node with these effects gives."""
     lines = lines_of(stats)
     own = [l for l in (CONDITION.sub("", l) for l in lines) if not OTHERS.search(l)]
     damage = [l for l in own if not NOT_OFFENCE.search(l)] + [l for l in lines if WEAKENED.search(l)]
@@ -140,7 +140,7 @@ SIDE = re.compile(r" (you inflict )?with Critical Hits$|^Critical Hits (?=Break)
 
 
 def group_of(line):
-    """Группа строки в итогах: решает сам эффект, а условие только тогда, когда по эффекту ничего не понятно."""
+    """Group of a line in the totals: the effect itself decides, and the condition only when the effect says nothing."""
     main = [SIDE.sub("", CONDITION.sub("", l)) for l in lines_of([line])]
     titles = bonuses_of(main)
     if any(ALLIES.search(l) for l in main) and (allies := [t for t in titles if GROUP[t] == "Allies"]):
@@ -152,11 +152,11 @@ def group_of(line):
 AILMENTS = ["Bleeding", "Poison", "Ignite", "Freeze & Chill", "Shock & Electrocute"]
 
 
-SPECIAL = {"Thorns", "Slams", "Parry"}   # без этих приёмов строка про них ничего не даёт
+SPECIAL = {"Thorns", "Slams", "Parry"}   # without these techniques a line about them gives nothing
 
 
 def needs_of(stats):
-    """Если узел целиком работает только с шипами, парированием или, например, по ослеплённым врагам: какой из этих бонусов ему нужен."""
+    """If a node works only with thorns, parrying or, say, against blinded enemies: which of these bonuses it needs."""
     needs = set()
     for line in lines_of(stats):
         foes = lambda l: {t for t in bonuses_of([l]) if GROUP[t] == "Effects on enemies"}
@@ -168,22 +168,22 @@ def needs_of(stats):
         if titles & SPECIAL:
             needs |= {t for t in titles if t in SPECIAL or GROUP[t] == "Weapons"}
             continue
-        if main == line or not found or foes(main) or "•" in line:   # «•»: перечень разных эффектов
+        if main == line or not found or foes(main) or "•" in line:   # “•”: a list of different effects
             return []
         needs |= found | set(AILMENTS[2 if "Elemental Ailment" in line else 0:] if "Ailments" in found else [])
     return sorted(needs)
 
 
-# Ползунок «Survival — Damage»: куда относится бонус. Остальные (Minions, Bows, Mana…) бывают и тем и другим, там решает сам узел
+# The “Survival — Damage” slider: which side a bonus belongs to. The rest (Minions, Bows, Mana…) can be either, there the node itself decides
 SIDE_OF = {t: "survival" for t in BONUSES["Defence"]} | {t: "damage" for t in [
     *BONUSES["Damage"], "Attack Speed", "Cast Speed", *(t for t in BONUSES["Effects on enemies"] if t not in ("Blind", "Slow & Pin")),
     "Slams", "Traps & Hazards", "Grenades", "Triggered Skills"]}
-# «Minions have 10% increased maximum Life» читаем как «10% increased maximum Life»
+# “Minions have 10% increased maximum Life” is read as “10% increased maximum Life”
 OWNER = re.compile(r"^(Your )?(Minions?|Companions?|Totems?|Allies in your Presence|Offerings?) (have|deal|gain)( a)? |(?<=increased )(Totem|Ballista|Minion|Companion) ", re.I)
 
 
 def side_of(stats):
-    """Узел про выживаемость или про урон; None, если ни то ни другое или сразу оба."""
+    """Whether a node is about survival or damage; None if neither or both."""
     lines = [OWNER.sub("", l) for l in lines_of(stats)]
     sides = {SIDE_OF[t] for t in bonuses_of(lines) if t in SIDE_OF}
     if any(re.search(r"(increased|deal) .*Damage(?! taken)", l) for l in lines):
@@ -194,14 +194,14 @@ def side_of(stats):
 
 
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
-NOTABLE = 3          # столько стоит строка значимого умения, если сравнить её не с чем
-STACKING = re.compile(r" (per|for each|for every) ")   # «5% за каждого миньона»: число тут только один шаг
-CONDITIONAL = .5     # бонус с условием, для которого нет похожих обычных узлов: работает не всегда
+NOTABLE = 3          # value of a notable's line when there is nothing to compare it with
+STACKING = re.compile(r" (per|for each|for every) ")   # “5% per minion”: the number here is only one step
+CONDITIONAL = .5     # a conditional bonus with no similar small nodes: it does not always work
 
 
 def worths(nodes, typical=None):
-    """Ценность узлов для каждого бонуса: {(узел, бонус): число}. 1: столько даёт типичный обычный узел с таким же эффектом.
-    typical: среди каких узлов искать типичные; по умолчанию среди этих же."""
+    """Value of nodes for each bonus: {(node, bonus): number}. 1 is what a typical small node with the same effect gives.
+    typical: the nodes among which to look for typical ones; by default, the same nodes."""
     def shape(line):
         return NUMBER.sub("#", line)
 
@@ -213,7 +213,7 @@ def worths(nodes, typical=None):
 
     parsed = list(parse(nodes))
     typical = nodes if typical is None else typical
-    found = {}       # эффект без чисел -> числа обычных узлов
+    found = {}       # effect without numbers -> numbers of small nodes
     for i, line, value in parse(typical):
         if value and typical[i]["k"] == "small":
             found.setdefault(shape(line), []).append(value)
@@ -228,7 +228,7 @@ def worths(nodes, typical=None):
             worth = value / usual[shape(main)] * CONDITIONAL
         else:
             worth = NOTABLE if nodes[i]["k"] == "notable" else 1
-        # Редкое огромное число не должно перевешивать всё остальное
+        # A rare huge number must not outweigh everything else
         worth = min(max(worth, .5), 2 * (NOTABLE if nodes[i]["k"] == "notable" else 1))
         for title in bonuses_of([line]):
             result[i, title] = result.get((i, title), 0) + worth

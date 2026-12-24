@@ -1,4 +1,4 @@
-/** Формат public/tree/tree.json, его собирает scripts/build-tree.py */
+/** Format of public/tree/tree.json, built by scripts/build-tree.py */
 export type Rect = [x: number, y: number, w: number, h: number];
 export type SolidKind = 'small' | 'notable' | 'keystone' | 'jewel';
 
@@ -6,61 +6,61 @@ export interface TreeNode {
   x: number;
   y: number;
   k: SolidKind | 'mastery' | 'start';
-  /** название */ n?: string;
-  /** эффекты */ s?: string[];
-  /** место иконки на листе */ i?: Rect | null;
-  /** цвет точки при взгляде издалека */ c?: string;
-  /** Strength, Dexterity, Intelligence: прибавка узла, а у старта начальные значения класса */ a?: [number, number, number];
+  /** name */ n?: string;
+  /** effects */ s?: string[];
+  /** position of the icon on the sheet */ i?: Rect | null;
+  /** colour of the dot when seen from far away */ c?: string;
+  /** Strength, Dexterity, Intelligence: what the node adds; for a start, the class's base values */ a?: [number, number, number];
 }
 export type SolidNode = TreeNode & { k: SolidKind };
 
-/** Индексы двух узлов; если есть ещё два числа, это центр дуги */
+/** Indexes of two nodes; if there are two more numbers, they are the centre of the arc */
 export type Edge = [a: number, b: number] | [a: number, b: number, cx: number, cy: number];
 
-/** Ветка, которая в упрощённом виде сворачивается в один узел */
+/** A branch that folds into one node in the simple view */
 export interface ClusterData {
   title: string;
   hint: string;
-  /** сумма эффектов всех узлов */ total: string[];
-  /** символы ветки на фоне, прячутся вместе с ней */ symbols: number[];
-  /** главное умение: его иконка у свёрнутого узла */ main: number;
-  /** индексы узлов ветки */ nodes: number[];
-  /** место свёрнутого узла */ x: number;
+  /** sum of the effects of all nodes */ total: string[];
+  /** background symbols of the branch, hidden together with it */ symbols: number[];
+  /** main skill: the folded node shows its icon */ main: number;
+  /** indexes of the branch's nodes */ nodes: number[];
+  /** position of the folded node */ x: number;
   y: number;
 }
 
 export type Side = 'survival' | 'damage';
 
-/** Бонус для фильтра, список в scripts/bonuses.py */
+/** A bonus for the filter, the list is in scripts/bonuses.py */
 export interface BonusData {
   title: string;
   group: string;
-  /** про что бонус; пусто, если бывает и тем и другим */ side?: Side;
-  /** индексы узлов, которые его дают */ nodes: number[];
-  /** сколько даёт каждый из них по сравнению с типичным обычным узлом */ worth: number[];
+  /** what the bonus is about; empty if it can be either */ side?: Side;
+  /** indexes of the nodes that give it */ nodes: number[];
+  /** how much each of them gives compared with a typical small node */ worth: number[];
 }
 
-/** Чем дерево класса отличается от общего: свои узлы у старта и всё, что от них зависит */
+/** How a class's tree differs from the common one: its own nodes near the start and everything that depends on them */
 export interface ClassData {
   nodes: [node: number, own: Pick<TreeNode, 'n' | 's' | 'i' | 'c' | 'a'>][];
-  /** название бонуса -> какие из этих узлов его дают и сколько */ bonuses: Record<string, [node: number, worth: number][]>;
+  /** bonus title -> which of these nodes give it and how much */ bonuses: Record<string, [node: number, worth: number][]>;
   sides: Record<Side, number[]>;
   needs: [node: number, bonuses: string[]][];
 }
 
 export interface TreeData {
-  /** номера узлов у GGG, в том же порядке, что nodes */ ids: string[];
-  /** имена узлов для файла .build, в том же порядке */ names: string[];
-  /** узлы только про выживаемость или только про урон */ sides: Record<Side, number[]>;
-  /** узлы, полезные только вместе с одним из этих бонусов */ needs: [node: number, bonuses: string[]][];
+  /** GGG node ids, in the same order as nodes */ ids: string[];
+  /** node names for the .build file, in the same order */ names: string[];
+  /** nodes purely about survival or purely about damage */ sides: Record<Side, number[]>;
+  /** nodes that are useful only together with one of these bonuses */ needs: [node: number, bonuses: string[]][];
   bonuses: BonusData[];
-  /** узлы магистралей: видны при любом фильтре */ roads: number[];
-  /** узлы характеристик (Attribute): по ним прокладывают маршрут */ hubs: number[];
-  /** узлы шести стартовых сетей */ home: number[];
-  /** строка эффекта -> группа бонусов; чего здесь нет, то Other */ effects: Record<string, string>;
-  /** как выглядит узел Attribute с выбранными Strength, Dexterity, Intelligence */ attributes: { i: Rect; c: string }[];
+  /** main road nodes: visible under any filter */ roads: number[];
+  /** attribute nodes (Attribute): routes go through them */ hubs: number[];
+  /** nodes of the six start networks */ home: number[];
+  /** effect line -> bonus group; anything missing is Other */ effects: Record<string, string>;
+  /** what an Attribute node looks like with Strength, Dexterity or Intelligence chosen */ attributes: { i: Rect; c: string }[];
   nodes: TreeNode[];
-  /** классы, у которых часть узлов своя; у остальных дерево общее */ classes: Record<string, ClassData>;
+  /** classes that have some nodes of their own; the others share the common tree */ classes: Record<string, ClassData>;
   edges: Edge[];
   clusters: ClusterData[];
   frames: Record<SolidKind | `${SolidKind}Hover`, Rect>;

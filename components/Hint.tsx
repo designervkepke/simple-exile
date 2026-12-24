@@ -5,12 +5,12 @@ import styles from './Hint.module.css';
 
 const WIDTH = 300, EDGE = 12, GAP = 8;
 
-/** Вопросик с пояснением. Клик мимо и Escape закрывают его сами: это встроенный popover */
+/** A question mark with an explanation. A click outside and Escape close it by themselves: it is a native popover */
 export default function Hint({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  // Снизу от вопросика, а в нижней части экрана сверху
+  // Below the question mark, or above it in the lower part of the screen
   function place(box: HTMLElement) {
     const r = buttonRef.current!.getBoundingClientRect(), below = r.bottom < innerHeight * .6;
     box.style.left = `${Math.max(EDGE, Math.min(r.left - 16, innerWidth - WIDTH - EDGE))}px`;

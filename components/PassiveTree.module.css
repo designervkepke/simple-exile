@@ -18,7 +18,7 @@
 .tip .action { color: #b9a67a; font-size: 13px; }
 .error { position: fixed; inset: 0; display: grid; place-content: center; margin: 0; padding: 24px; text-align: center; color: #ecdcb4; font: 16px/1.5 var(--font); }
 
-/* Слева форма подбора, справа сборка и её итоги. На узком экране сборка внизу, над ней итоги, а форма открывается поверх дерева */
+/* The planner form is on the left, the build and its totals on the right. On a narrow screen the build is at the bottom with the totals above it, and the form opens over the tree */
 .left { position: fixed; z-index: 4; left: 0; top: 0; }
 .right { position: fixed; z-index: 3; left: 16px; bottom: 44px; display: flex; flex-direction: column-reverse; gap: 8px; width: min(360px, calc(100vw - 32px)); max-height: calc(100dvh - 180px); }
 .transparency, .game { display: none; }
@@ -33,7 +33,7 @@
   .left { bottom: 0; display: flex; flex-direction: column; width: 392px; background: var(--panel); box-shadow: var(--shadow); }
   .right { left: auto; right: 0; bottom: 36px; flex-direction: column; gap: 0; width: 356px; max-height: calc(100dvh - 200px); background: var(--panel); box-shadow: var(--shadow); }
 }
-/* Пока экран не очень широкий, справа вверху стоит поиск, и столбец прижат к низу */
+/* Until the screen is very wide, search sits at the top right and the column is pinned to the bottom */
 @media (min-width: 1340px) { .right { top: 0; bottom: auto; max-height: 100dvh; } }
-/* Пока на узком экране выбирают Keystone, весь экран отдан дереву */
+/* While keystones are being picked on a narrow screen, the whole screen belongs to the tree */
 @media (max-width: 979px) { body:has([id="keystone-bar"]) .right > section { display: none; } }
