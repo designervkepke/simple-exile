@@ -1,4 +1,5 @@
 import type { TreeData } from './tree-types';
+import { getGraph } from './graph';
 
 /** Столько очков в официальном планировщике GGG: 99 за уровни и 24 за задания */
 export const POINT_LIMIT = 123;
@@ -29,9 +30,8 @@ export interface Plan { kind: 'add' | 'drop' | 'blocked'; start: number; nodes: 
 export type Rules = ReturnType<typeof createRules>;
 
 export function createRules(tree: TreeData) {
-  const { nodes, edges, ids } = tree;
-  const near: number[][] = nodes.map(() => []);
-  for (const [a, b] of edges) { near[a].push(b); near[b].push(a); }
+  const { nodes, ids } = tree;
+  const { near, index: at } = getGraph(tree);
   const hubs = new Set(tree.hubs);
   const isStart = (i: number) => nodes[i].k === 'start';
   /** Места старта и классы, которые с них начинают: на одном бывает два */
@@ -106,7 +106,7 @@ export function createRules(tree: TreeData) {
     }),
     unpack(text: string | null): Build {
       try {
-        const saved = JSON.parse(text ?? 'null'), at = new Map(ids.map((id, i) => [id, i]));
+        const saved = JSON.parse(text ?? 'null');
         const start = at.get(saved?.start);
         if (start === undefined || !isStart(start) || !Array.isArray(saved.nodes)) return EMPTY;
         const taken = new Set<number>(saved.nodes.flatMap((id: string) => at.get(id) ?? []).filter((i: number) => nodes[i].k !== 'mastery' && !isStart(i)));

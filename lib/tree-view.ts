@@ -1,8 +1,9 @@
 import { ATTRIBUTES, EMPTY, POINT_LIMIT, type Build, type Plan, type Rules } from './build';
+import type { GraphSample } from './graph';
 import type { ClusterData, Edge, Rect, SolidKind, SolidNode, TreeData, TreeNode } from './tree-types';
 
 /** Что показать в подсказке и где */
-export interface Hover { title: string; lines: string[]; total?: { caption: string; lines: string[] }; action?: string; x: number; y: number }
+export interface Hover { title: string; lines: string[]; total?: { caption: string; lines: string[] }; action?: string; usage?: string; x: number; y: number }
 
 type Point = { x: number; y: number };
 
@@ -201,6 +202,16 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
   /** Свёрнутая ветка, внутри которой спрятан узел */
   const foldedInto = (n: TreeNode) => { const c = owner.get(n); return c && !c.open && !wanted ? c : undefined; };
 
+  let sample: GraphSample | null = null;
+  // В свёрнутой ветке показываем самый популярный узел. Одного героя нельзя считать несколько раз.
+  const picks = new Map<Target, number>();
+  function usageOf(t: Target) {
+    if (!sample) return;
+    const count = picks.get(t) ?? 0;
+    const label = t.k === 'cluster' ? 'Most popular node' : 'This node';
+    return `${sample.mode.toUpperCase()} · ${sample.ascendancy}\n${label} · ${count} of ${sample.size} (${Math.round(100 * count / sample.size)}%)`;
+  }
+
   const highway = new Set<TreeNode | Cluster>(tree.roads.map(i => nodes[i]));
   /** линии, которые остаются при фильтре; null: рисуем все */
   let roads: Set<Edge> | null = null;
@@ -375,6 +386,31 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
     ctx.restore();
   }
 
+  /** Бирюзовый ободок виден и у точек вдали, и у иконок вблизи. Золотые кольца сборки важнее. */
+  function drawPopularity(near: number, seen: (p: Point, margin: number) => boolean) {
+    if (!sample || wanted || building) return;
+    ctx.save();
+    ctx.strokeStyle = '#6ee7d8';
+    for (const [t, count] of picks) {
+      if (t === hover || !seen(t, 200)) continue;
+      let r: number;
+      if (t.k === 'cluster') {
+        if (t.open || t.hidden || t.taken.size || t.members.some(n => path.has(n)) || (found && !t.hits?.size)) continue;
+        r = CLUSTER_R + 16;
+      } else {
+        if (foldedInto(t) || isTaken(t) || path.has(t) || isHidden(t) || isMuted(t) || (found && !found.has(t))) continue;
+        r = DOT[t.k] + (RADIUS[t.k] - DOT[t.k]) * near + 5;
+      }
+      const share = count / sample.size;
+      ctx.globalAlpha = (.22 + .78 * share) * lightOf(t);
+      ctx.lineWidth = Math.max(5, .65 / view.s) * (1 + 1.6 * share);
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, r + ctx.lineWidth / 2, 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   /** Радиус Keystone в режиме выбора: издалека не мельче 13 пикселей, чтобы было видно иконку и легко попасть */
   const keystoneR = () => Math.max(RADIUS.keystone, 13 / view.s);
 
@@ -449,6 +485,7 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
     ctx.globalAlpha = Math.min(kept ? .4 : found ? .6 : 1, rest());   // линии остаются, чтобы было видно место на дереве
     ctx.stroke();
     ctx.globalAlpha = 1;
+    drawPopularity(near, seen);
 
     if (hover) {
       ctx.beginPath();
@@ -585,9 +622,10 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
     }
     if (!target) return;
     const own = target.k === 'cluster' ? undefined : attributeOf(target);
-    if (target.k !== 'cluster') onHover({ title: own === undefined ? target.n ?? '' : ATTRIBUTES[own], lines: [...own === undefined ? target.s ?? [] : [`+5 to [${ATTRIBUTES[own]}]`], ...wanted ? [] : stepOf(indexOf.get(target)!)], action: wanted ? (wanted.has(indexOf.get(target)!) ? 'Click to remove from the list' : 'Click to add to the list') : plan ? priceOf(plan, target) : undefined, x, y });
-    else if (target.open) onHover({ title: target.title, lines: [], action: 'Click to collapse', x, y });
-    else onHover({ title: target.title, lines: [target.hint, ...target.hits ? [`${target.hits.size} of ${target.members.length} nodes match`] : [], ...target.taken.size ? [`${target.taken.size} of ${target.members.length} nodes taken`] : []], total: { caption: `All ${target.members.length} nodes together:`, lines: target.total }, action: 'Click to expand', x, y });
+    const usage = usageOf(target);
+    if (target.k !== 'cluster') onHover({ title: own === undefined ? target.n ?? '' : ATTRIBUTES[own], lines: [...own === undefined ? target.s ?? [] : [`+5 to [${ATTRIBUTES[own]}]`], ...wanted ? [] : stepOf(indexOf.get(target)!)], action: wanted ? (wanted.has(indexOf.get(target)!) ? 'Click to remove from the list' : 'Click to add to the list') : plan ? priceOf(plan, target) : undefined, usage, x, y });
+    else if (target.open) onHover({ title: target.title, lines: [], action: 'Click to collapse', usage, x, y });
+    else onHover({ title: target.title, lines: [target.hint, ...target.hits ? [`${target.hits.size} of ${target.members.length} nodes match`] : [], ...target.taken.size ? [`${target.taken.size} of ${target.members.length} nodes taken`] : []], total: { caption: `All ${target.members.length} nodes together:`, lines: target.total }, action: 'Click to expand', usage, x, y });
   }
   function press(target: Target | null, x: number, y: number, touch: boolean) {
     if (target?.k !== 'cluster') {
@@ -724,6 +762,23 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
     /** У класса часть узлов своя: меняются название, эффекты и иконка, а место и вид те же */
     setNodes(next: TreeNode[]) {
       next.forEach((n, i) => Object.assign(nodes[i], n));
+      point(hover, last.x, last.y, true);
+      draw();
+    },
+    setSample(next: GraphSample | null) {
+      sample = next?.size ? next : null;
+      picks.clear();
+      if (sample) {
+        const { counts } = sample;
+        for (const n of solid) {
+          const count = counts[indexOf.get(n)!];
+          if (count) picks.set(n, count);
+        }
+        for (const c of clusters) {
+          const peak = Math.max(...c.members.map(n => counts[indexOf.get(n)!]));
+          if (peak) picks.set(c, peak);
+        }
+      }
       point(hover, last.x, last.y, true);
       draw();
     },

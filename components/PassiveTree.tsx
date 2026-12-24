@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRules, EMPTY, type Build } from '@/lib/build';
 import { classTree } from '@/lib/class-tree';
+import type { GraphSample } from '@/lib/graph';
 import { orderOf } from '@/lib/order';
 import { createTreeView, type Hover } from '@/lib/tree-view';
 import { filterNodes, findNodes } from '@/lib/tree-search';
@@ -35,6 +36,7 @@ function Tooltip({ hover }: { hover: Hover }) {
   return (
     <div ref={ref} className={styles.tip} role="tooltip">
       <b><Rich text={hover.title} /></b>
+      {hover.usage && <p className={styles.usage}>{hover.usage}</p>}
       {hover.lines.map((line, i) => <p key={i}><Rich text={line} /></p>)}
       {hover.total && (
         <div className={styles.total}>
@@ -66,6 +68,7 @@ export default function PassiveTree() {
   /** общее дерево, как в выгрузке */
   const [base, setTree] = useState<TreeData | null>(null);
   const [hover, setHover] = useState<Hover | null>(null);
+  const [sample, setSample] = useState<GraphSample | null>(null);
   const [failed, setFailed] = useState(false);
   const [simple, setSimple] = useState(true);
   const [query, setQuery] = useState('');
@@ -153,6 +156,7 @@ export default function PassiveTree() {
     return () => { view.destroy(); viewRef.current = null; };
   }, [base, rules, change]);
   useEffect(() => { if (tree) viewRef.current?.setNodes(tree.nodes); }, [tree]);
+  useEffect(() => viewRef.current?.setSample(sample), [base, sample]);
 
   const allKeystones = useMemo(() => tree && new Set(tree.nodes.flatMap((n, i) => n.k === 'keystone' ? [i] : [])), [tree]);
   const kept = useMemo(() => tree && filterNodes(tree, picked), [tree, picked]);
@@ -206,7 +210,7 @@ export default function PassiveTree() {
         <>
         <div className={styles.left}>
         <Planner base={base} starts={rules.starts} classOf={classOf} onClass={pickClass} build={build} filter={picked} onStart={choose} onBusy={setBuilding} report={planned?.build === build ? planned.report : null}
-          keystones={keystones} onKeystones={setKeystones} choosing={choosing}
+          keystones={keystones} onKeystones={setKeystones} choosing={choosing} onSample={setSample}
           onChoosing={on => { setChoosing(on); if (on && allKeystones) requestAnimationFrame(() => viewRef.current?.frame({ ...EMPTY, taken: allKeystones }, freeArea(true))); }}
           onDone={(next, report) => { change(() => next); setNow(null); setPlanned({ build: next, report }); requestAnimationFrame(() => viewRef.current?.frame(next, freeArea())); }}>
           {game(styles.game)}

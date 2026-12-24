@@ -1,4 +1,5 @@
 import type { Build } from './build';
+import { getGraph } from './graph';
 import type { SolidKind, TreeData } from './tree-types';
 
 /** Польза узла по виду. Keystone в конце: у них есть цена, к которой персонаж в начале не готов */
@@ -8,9 +9,10 @@ const TRAVEL = .3;                // узел Attribute: в основном д�
 /** В каком порядке брать узлы сборки. Начало списка любой длины связано со стартом. */
 export function orderOf(tree: TreeData, { start, taken }: Build): number[] {
   if (start === null) return [];
-  const near = new Map<number, number[]>([start, ...taken].map(i => [i, []]));
-  for (const [a, b] of tree.edges) if (near.has(a) && near.has(b)) { near.get(a)!.push(b); near.get(b)!.push(a); }
-  for (const list of near.values()) list.sort((a, b) => a - b);   // порядок не зависит от того, как собирали
+  const graph = getGraph(tree);
+  const near = new Map([start, ...taken].map(i => [
+    i, graph.near[i].filter(j => j === start || taken.has(j)).sort((a, b) => a - b),
+  ]));
 
   // Тема сборки: чем больше узлов дают бонус, тем раньше он нужен
   const theme = new Map<number, number>();

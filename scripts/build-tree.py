@@ -26,6 +26,10 @@ with ThreadPoolExecutor(8) as pool:
     files = dict(zip(paths, pool.map(get, paths)))
 
 data = json.loads(files["data.json"])
+ascendancies = {c["name"]: [a["name"] for a in c["ascendancies"] if a.get("name")]
+                for c in data["classes"] if c["ascendancies"]}
+(OUT.parents[1] / "lib" / "ascendancies.json").write_text(
+    json.dumps(ascendancies, ensure_ascii=False, indent=2) + "\n", "utf-8")
 frames = {s: json.loads(files[f"assets/{s}.json"])["frames"] for s in SHEETS}
 skills = Image.open(io.BytesIO(files["assets/skills.webp"])).convert("RGB")
 

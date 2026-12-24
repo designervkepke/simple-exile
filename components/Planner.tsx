@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ATTRIBUTES, POINT_LIMIT, sumAttributes, type Build } from '@/lib/build';
 import { classTree } from '@/lib/class-tree';
+import ascendancies from '@/lib/ascendancies.json';
+import { getSample, type GraphSample, type Ladder, type Mode } from '@/lib/graph';
 import { importance, makeBuild } from '@/lib/planner';
 import type { Side, TreeData } from '@/lib/tree-types';
 import BonusList from './BonusList';
@@ -18,6 +20,7 @@ interface Props {
   starts: { index: number; names: string[] }[];
   /** какой класс из стоящих на этом старте; undefined: игрок не говорил, а их там два */ classOf: (start: number) => string | undefined;
   onClass: (name: string) => void;
+  onSample: (sample: GraphSample | null) => void;
   build: Build;
   /** бонусы, выбранные в фильтре: с них удобно начать */ filter: string[];
   /** Keystone, которые надо взять */ keystones: number[];
@@ -36,11 +39,17 @@ const JEWELS = 'Jewel Sockets';        // как в scripts/build-tree.py
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const toNumber = (text: string, max: number) => Math.min(max, Math.max(0, Math.floor(Number(text)) || 0));
 
-export default function Planner({ base, starts, classOf, onClass, build, filter, keystones, onKeystones, choosing, onChoosing, onStart, report, onBusy, onDone, children }: Props) {
+const modes = { sc: 'Softcore', hc: 'Hardcore' };
+const byClass: Record<string, string[]> = ascendancies;
+
+export default function Planner({ base, starts, classOf, onClass, onSample, build, filter, keystones, onKeystones, choosing, onChoosing, onStart, report, onBusy, onDone, children }: Props) {
   // Компонент появляется только в браузере, после загрузки дерева, поэтому ширину можно спросить сразу
   const [open, setOpen] = useState(() => !matchMedia(NARROW).matches);
   /** класс для следующего подбора, если на дереве сейчас сборка другого; null: тот же */
   const [chosen, setChosen] = useState<number | null>(null);
+  const [mode, setMode] = useState<Mode>('sc');
+  const [selected, setSelected] = useState('');
+  const [ladder, setLadder] = useState<Ladder | 'failed' | null>(null);
   /** null: список ещё не трогали, берём бонусы из фильтра */
   const [edited, setBonuses] = useState<string[] | null>(null);
   const bonuses = edited ?? filter;
@@ -69,6 +78,7 @@ export default function Planner({ base, starts, classOf, onClass, build, filter,
   function pickClass(name: string) {
     const place = starts.find(s => s.names.includes(name));
     if (!place) return;
+    setSelected('');
     onClass(name);
     setChosen(place.index === build.start ? null : place.index);
   }
@@ -76,6 +86,26 @@ export default function Planner({ base, starts, classOf, onClass, build, filter,
   const start = kept ? build.start : chosen ?? build.start;
   const hero = start === null ? undefined : classOf(start);
   const tree = classTree(base, hero);
+  const choices = hero ? byClass[hero] ?? [] : [];
+  const ascendancy = choices.includes(selected) ? selected : '';
+  // Все 54 выборки в одном файле. Переключение лиги не вызывает сетевых запросов.
+  const needsData = !!ascendancy && ladder === null;
+  useEffect(() => {
+    if (!needsData) return;
+    const request = new AbortController();
+    fetch('/tree/ladder.json', { signal: request.signal })
+      .then(async res => {
+        if (!res.ok) throw new Error('Ladder unavailable');
+        const data = await res.json();
+        if (!data?.groups?.sc || !data?.groups?.hc || !data.source?.startsWith('https://')) throw new Error('Invalid snapshot');
+        if (!request.signal.aborted) setLadder(data);
+      })
+      .catch(() => { if (!request.signal.aborted) setLadder('failed'); });
+    return () => request.abort();
+  }, [needsData]);
+  const sample = useMemo(() => ascendancy && ladder && ladder !== 'failed'
+    ? getSample(tree, ladder, mode, ascendancy) : null, [tree, ladder, mode, ascendancy]);
+  useEffect(() => onSample(sample), [onSample, sample]);
   // Продолжая сборку, тратим всё, что осталось
   const budget = kept ? POINT_LIMIT - taken : points === '' ? POINT_LIMIT : toNumber(points, POINT_LIMIT);
   const attributes = wanted.map(text => toNumber(text, 999));
@@ -95,7 +125,8 @@ export default function Planner({ base, starts, classOf, onClass, build, filter,
   const jewels = bonuses.length > 0 && !bonuses.includes(JEWELS) && !(kept && [...build.taken].some(i => tree.nodes[i].k === 'jewel'));
   const missing = start === null ? 'Choose a class'
     : !budget ? (kept ? 'No points left to spend' : 'No points to spend')
-    : !bonuses.length && !keystones.length && !attributes.some(Boolean) ? 'Add a feature, keystone or attribute'
+    : ascendancy && !sample ? needsData ? 'Loading ladder…' : 'Choose another sample'
+    : !sample && !bonuses.length && !keystones.length && !attributes.some(Boolean) ? 'Choose an ascendancy or features'
     : bonuses.length && bonuses.every(ignored) && !keystones.length && !attributes.some(Boolean) ? `Add a ${damage ? 'damage' : 'survival'} feature or move the slider` : '';
 
   function list(on: boolean) {
@@ -126,9 +157,11 @@ export default function Planner({ base, starts, classOf, onClass, build, filter,
   }, [choosing, onChoosing]);
 
   /** Форма как в начале. Класс у готовой сборки свой, его убираем, только пока дерево пустое */
-  const touched = bonuses.length > 0 || keystones.length > 0 || points !== '' || wanted.some(Boolean) || damage !== 50 || kept || chosen !== null || (!taken && start !== null);
+  const touched = !!ascendancy || mode !== 'sc' || bonuses.length > 0 || keystones.length > 0 || points !== '' || wanted.some(Boolean) || damage !== 50 || kept || chosen !== null || (!taken && start !== null);
   function reset() {
     setChosen(null);
+    setSelected('');
+    setMode('sc');
     setBonuses(filter.length ? [] : null);
     setPoints('');
     setWanted(['', '', '']);
@@ -146,7 +179,7 @@ export default function Planner({ base, starts, classOf, onClass, build, filter,
     setListing(false);
     const job = jobRef.current = new AbortController();
     setProgress(0);
-    const next = await makeBuild(tree, { start, keep: kept ? build : undefined, points: budget, bonuses, balance: damage / 100, sockets: limit, keystones, attributes }, job.signal, setProgress);
+    const next = await makeBuild(tree, { start, keep: kept ? build : undefined, points: budget, bonuses, balance: damage / 100, sockets: limit, keystones, attributes, sample: sample ?? undefined }, job.signal, setProgress);
     if (job.signal.aborted || !next) return;
     setProgress(null);
     setChosen(null);
@@ -154,6 +187,7 @@ export default function Planner({ base, starts, classOf, onClass, build, filter,
     const spent = next.taken.size - (kept ? taken : 0), got = sumAttributes(tree, next);
     onDone(next, [
       `${plural(spent, 'point')} spent${spent < budget ? `, ${budget - spent} left over` : ''}`,
+      ...(sample ? [`${modes[mode]} ${ascendancy} · ${plural(sample.size, 'tree')}`] : []),
       ...keystones.map(i => `${tree.nodes[i].n}: ${next.taken.has(i) ? 'taken' : 'no points left to reach it'}`),
       ...bonuses.map(title => {
         const count = tree.bonuses.find(b => b.title === title)!.nodes.filter(i => next.taken.has(i)).length;
@@ -208,6 +242,38 @@ export default function Planner({ base, starts, classOf, onClass, build, filter,
               <input id="plan-points" className={styles.line} type="number" inputMode="numeric" min={1} max={POINT_LIMIT} placeholder={String(POINT_LIMIT)} value={points} onChange={e => setPoints(e.target.value)} />
             </div>
           )}
+        </div>
+        <div className={styles.field}>
+          <div className={styles.caption}>
+            <label htmlFor="plan-ascendancy">Ascendancy</label>
+            <Hint title="Ladder passives">
+              <p>Pick an ascendancy to see its most popular passives. Each league uses its own sample of up to 100 ladder characters.</p>
+              <p>Build it favours common nodes. Your features take priority, and only the keystones you select can be taken.</p>
+              <p>Choose Custom to plan without ladder data. Changing the sample leaves your existing tree intact.</p>
+              {ladder && ladder !== 'failed' && ladder.source.startsWith('https://github.com/pobredux/corpus-public/') &&
+                <p>Passive counts adapted from the <a href="https://github.com/pobredux/corpus-public" target="_blank" rel="noreferrer">PoB Redux build corpus</a> under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>.</p>}
+            </Hint>
+          </div>
+          <select id="plan-ascendancy" className={styles.line} disabled={!choices.length} value={ascendancy}
+            onChange={e => setSelected(e.target.value)}>
+            <option value="">{hero ? 'Custom' : 'Choose a class first'}</option>
+            {choices.map(name => <option key={name}>{name}</option>)}
+          </select>
+          <div className={styles.modes} role="group" aria-label="League">
+            {(['sc', 'hc'] as const).map(key => (
+              <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>{modes[key]}</button>
+            ))}
+          </div>
+          {ascendancy && <div role="status" className={styles.sample}>
+            {needsData ? 'Loading ladder…' : ladder === 'failed' ? <>
+              Ladder unavailable. <button type="button" className={styles.clear} onClick={() => setLadder(null)}>Retry</button> or select Custom.
+            </> : sample && ladder ? <>
+              <a href={ladder.source} target="_blank" rel="noreferrer" title={ladder.league}>
+                {ladder.sampling === 'ranked' && sample.size === 100 ? 'Top 100' : `Sample · ${sample.size} / 100 trees`} · {ladder.capturedAt}
+              </a>
+              <p>Brighter rings mark more popular nodes.</p>
+            </> : 'No matching trees. Change league or select Custom.'}
+          </div>}
         </div>
         <div className={styles.field}>
           <div className={styles.check}>

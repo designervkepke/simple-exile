@@ -10,6 +10,7 @@
 }
 .tip b { display: block; color: #ecdcb4; font: 600 18px/1.25 var(--serif); text-wrap: balance; }
 .tip p { margin: 6px 0 0; white-space: pre-line; }
+.tip .usage { color: #6ee7d8; font-size: 13px; font-variant-numeric: tabular-nums; }
 .tip em { font-style: normal; color: #dfe5f3; }
 .total { margin-top: 14px; }
 .total p { color: #8f8871; font-size: 13px; }

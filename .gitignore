@@ -5,3 +5,5 @@ next-env.d.ts
 __pycache__/
 out/
 .wrangler/
+.corpus.json
+.test-build/
