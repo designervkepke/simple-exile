@@ -1,5 +1,6 @@
 import { ATTRIBUTES, EMPTY, POINT_LIMIT, sumAttributes, type Attribute, type Build } from './build';
 import { getGraph, type GraphSample } from './graph';
+import { ladderSearch } from './ladder-planner';
 import type { Side, TreeData } from './tree-types';
 
 /** Чего хочет игрок */
@@ -62,6 +63,10 @@ export function* search(tree: TreeData, wish: Wish): Generator<number, Build, bo
   const share = new Float64Array(N).fill(1);
   for (const i of tree.sides.survival) share[i] = force.survival;
   for (const i of tree.sides.damage) share[i] = force.damage;
+  if (sample) {
+    const features = asked.filter(b => !b.side || force[b.side]);
+    return yield* ladderSearch(tree, wish, sample, features, share, useless);
+  }
   /** какой из выбранных бонусов даёт узел и сколько: единица это типичный обычный узел */
   const gives: [bonus: number, amount: number][][] = nodes.map(() => []);
   // Бонусы, которые ползунок выключил совсем, в подборе не участвуют
@@ -84,15 +89,6 @@ export function* search(tree: TreeData, wish: Wish): Generator<number, Build, bo
   // Keystone меняет правила игры и обычно с минусом, поэтому берём только те, что игрок выбрал сам
   const closed = nodes.map((n, i) => n.k === 'start' || n.k === 'mastery' || (n.k === 'keystone' && !wanted.has(i)) || kept.taken.has(i));
 
-  // Без запроса на бонусы ищем частые узлы. При явных пожеланиях статистика
-  // лишь уточняет выбор полезных узлов. Проходной Attribute сам по себе не цель.
-  const popularity = new Float64Array(N);
-  if (sample) for (let i = 0; i < N; i++) {
-    if (closed[i] || isHub[i] || (picked.length && !gives[i].length)) continue;
-    const frequency = sample.counts[i] / sample.size;
-    popularity[i] = frequency * frequency * share[i] * (picked.length ? .12 : 1);
-  }
-
   /* ---------- текущее дерево ---------- */
   const has = new Uint8Array(N);
   const totals = picked.map(() => 0);
@@ -100,11 +96,10 @@ export function* search(tree: TreeData, wish: Wish): Generator<number, Build, bo
   const isSocket = nodes.map(n => n.k === 'jewel'), limit = wish.sockets ?? Infinity;
   let sockets = [...kept.taken].filter(i => isSocket[i]).length;
   const isFull = (i: number) => isSocket[i] && sockets >= limit;
-  let size = 0, spare = 0, missing = wanted.size, affinity = 0;
+  let size = 0, spare = 0, missing = wanted.size;
   function put(i: number, sign: 1 | -1) {
     has[i] = sign === 1 ? 1 : 0;
     size += sign;
-    affinity += sign * popularity[i];
     spare += sign * isHub[i];
     if (wanted.has(i)) missing -= sign;
     if (isSocket[i]) sockets += sign;
@@ -117,7 +112,7 @@ export function* search(tree: TreeData, wish: Wish): Generator<number, Build, bo
   }
   const lack = () => Math.max(0, ATTRIBUTES.reduce((sum, _, k) => sum + Math.ceil(Math.max(0, wish.attributes[k] - fixed[k]) / 5), 0) - spare);
   // Корень уравнивает бонусы: первые узлы каждого ценнее, чем десятые одного и того же
-  const score = () => totals.reduce((sum, t, k) => sum + picked[k].force * (t > TINY ? Math.sqrt(t) : -FIRST), 0) + affinity - WANTED * missing - MUST * lack() - (limit < Infinity ? SOCKET * Math.max(0, limit - sockets) : 0) - size * 1e-4;
+  const score = () => totals.reduce((sum, t, k) => sum + picked[k].force * (t > TINY ? Math.sqrt(t) : -FIRST), 0) - WANTED * missing - MUST * lack() - (limit < Infinity ? SOCKET * Math.max(0, limit - sockets) : 0) - size * 1e-4;
 
   /* ---------- шаги ---------- */
   const usable = nodes.flatMap((_, i) => closed[i] ? [] : [i]);
@@ -141,7 +136,7 @@ export function* search(tree: TreeData, wish: Wish): Generator<number, Build, bo
       const queue: number[] = [];
       const visit = (i: number, back: number, c: number) => {
         if (seenAt[i] === tick && cost[i] !== c) return;
-        if (seenAt[i] !== tick) { ownGain[i] = popularity[i] + (gives[i].length || wanted.has(i) ? worth(i) : 0); ownHelp[i] = need ? helps(i) : 0; }
+        if (seenAt[i] !== tick) { ownGain[i] = gives[i].length || wanted.has(i) ? worth(i) : 0; ownHelp[i] = need ? helps(i) : 0; }
         const g = (back < 0 ? 0 : gain[back]) + ownGain[i], h = (back < 0 ? 0 : help[back]) + ownHelp[i];
         if (seenAt[i] !== tick) { seenAt[i] = tick; cost[i] = c; queue.push(i); }
         else if (gain[i] + help[i] >= g + h) return;
@@ -176,7 +171,7 @@ export function* search(tree: TreeData, wish: Wish): Generator<number, Build, bo
   function trim() {
     for (let again = true; again;) {
       again = false;
-      for (let i = 0; i < N; i++) if (has[i] && !closed[i] && !gives[i].length && !wanted.has(i) && !popularity[i]) {
+      for (let i = 0; i < N; i++) if (has[i] && !closed[i] && !gives[i].length && !wanted.has(i)) {
         let ways = 0;
         for (const j of near[i]) if (has[j] || j === start) ways++;
         if (ways > 1) continue;
@@ -196,7 +191,7 @@ export function* search(tree: TreeData, wish: Wish): Generator<number, Build, bo
   grow(0, MUST);
   trim();
   let now = mine(), nowScore = score(), best = now, bestScore = nowScore, calm = 0;
-  for (let round = 0; round < ROUNDS && now.length && (sample || picked.length || wanted.size > 1); round++) {
+  for (let round = 0; round < ROUNDS && now.length && (picked.length || wanted.size > 1); round++) {
     if (yield round / ROUNDS) break;   // ответили true: время вышло
     const heat = .25 * (1 - round / ROUNDS) ** 2 + .002;
     for (let cuts = 1 + Math.floor(random() * 3); cuts > 0; cuts--) {

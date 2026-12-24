@@ -7,8 +7,9 @@ const WORTH: Record<SolidKind, number> = { small: 1, notable: 3, jewel: 1, keyst
 const TRAVEL = .3;                // узел Attribute: в основном дорога
 
 /** В каком порядке брать узлы сборки. Начало списка любой длины связано со стартом. */
-export function orderOf(tree: TreeData, { start, taken }: Build): number[] {
+export function orderOf(tree: TreeData, { start, taken, ordered }: Build): number[] {
   if (start === null) return [];
+  if (ordered) return [...taken];
   const graph = getGraph(tree);
   const near = new Map([start, ...taken].map(i => [
     i, graph.near[i].filter(j => j === start || taken.has(j)).sort((a, b) => a - b),

@@ -27,8 +27,8 @@ function plan(hero, sample, points, extra = {}) {
     start: startFor(hero), sample, points, attributes: [0, 0, 0], bonuses: [], keystones: [], ...extra,
   });
   let step = it.next();
-  // Проверяем первую сборку для всех 54 выборок. Отдельно проверяем локальный поиск.
-  while (!step.done) step = it.next(true);
+  // Для статистики проверяем весь маршрут. Для Custom достаточно первого прохода.
+  while (!step.done) step = it.next(!sample);
   return step.value;
 }
 
@@ -46,7 +46,7 @@ test('top 100 by rank per mode and ascendancy, distinct characters and counts, n
   characters[0].nodes = [id(b)]; // 101-й пришёл первым, не должен попасть в результат
   characters.push(row(2), row(1, 'ssf'), row(1, 'hcssf'), row(1, 'sc', 'Lich'), { ...row(1, 'hc'), nodes: [id(b)] });
   const result = aggregate({ ...fixture, characters }, tree);
-  assert.deepEqual(result.groups.sc.Infernalist, { size: 100, nodes: [[id(a), 100]] });
+  assert.deepEqual(result.groups.sc.Infernalist, { size: 100, nodes: [[id(a), 100]], start: id(start), pairs: [] });
   assert.equal(result.groups.sc.Lich.size, 1);
   assert.equal(result.groups.hc.Infernalist.size, 1);
   assert.deepEqual(Object.keys(result.groups), ['sc', 'hc']);
@@ -80,6 +80,7 @@ test('every shipped group maps to this tree and produces a connected, editable a
       assert.ok([...built.taken].every(i => tree.nodes[i].k !== 'keystone'));
       assert.ok([...built.taken].some(i => sample.counts[i]));
       assert.deepEqual(rules.unpack(rules.pack(built)), built);
+      assert.deepEqual(orderOf(tree, rules.unpack(rules.pack(built))), [...built.taken]);
       const have = new Set([built.start]);
       for (const i of orderOf(tree, built)) {
         assert.ok(graph.near[i].some(j => have.has(j)));

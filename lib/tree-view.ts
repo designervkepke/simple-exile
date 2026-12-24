@@ -205,11 +205,30 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
   let sample: GraphSample | null = null;
   // В свёрнутой ветке показываем самый популярный узел. Одного героя нельзя считать несколько раз.
   const picks = new Map<Target, number>();
+  const pairLinks = new Map<number, Edge[]>();  // число взявших оба узла → линии одной толщины
+  const ratio = (count: number, total: number) => `${count}/${total} (${Math.round(100 * count / total)}%)`;
   function usageOf(t: Target) {
     if (!sample) return;
     const count = picks.get(t) ?? 0;
     const label = t.k === 'cluster' ? 'Most popular node' : 'This node';
-    return `${sample.mode.toUpperCase()} · ${sample.ascendancy}\n${label} · ${count} of ${sample.size} (${Math.round(100 * count / sample.size)}%)`;
+    const text = `${sample.mode.toUpperCase()} · ${sample.ascendancy}\n${label} · ${ratio(count, sample.size)}`;
+    if (t.k === 'cluster' || !count || wanted) return text;
+    // Предпочитаем соседей в сборке. Совпадение в дереве не говорит о порядке прокачки.
+    const i = indexOf.get(t)!;
+    let best = -1, both = 0, selected = false;
+    for (const [a, b] of links.get(t) ?? []) {
+      const j = a === i ? b : a;
+      if (!isSolid(nodes[j]) || !sample.counts[j]) continue;
+      const joint = sample.joint(i, j), taken = build.taken.has(j);
+      if ((taken && !selected) || (taken === selected && joint > both)) {
+        best = j;
+        both = joint;
+        selected = taken;
+      }
+    }
+    if (best < 0) return text;
+    const neighbour = nodes[best].n ? `the adjacent ${nodes[best].n} node` : 'the adjacent node';
+    return text + `\nOf those who took ${neighbour}, ${ratio(both, sample.counts[best])} also took this one.`;
   }
 
   const highway = new Set<TreeNode | Cluster>(tree.roads.map(i => nodes[i]));
@@ -391,6 +410,21 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
     if (!sample || wanted || building) return;
     ctx.save();
     ctx.strokeStyle = '#6ee7d8';
+    // У свёрнутой ветки нет единственного ребра, а при поиске и фильтре важнее совпадения.
+    if (!simple && !found && !kept) {
+      const busy = (n: TreeNode) => n === hover || isTaken(n) || path.has(n);
+      for (const [count, list] of pairLinks) {
+        ctx.beginPath();
+        for (const e of list) {
+          const a = nodes[e[0]], b = nodes[e[1]];
+          if ((seen(a, 1700) || seen(b, 1700)) && !busy(a) && !busy(b)) trace(e);
+        }
+        const share = count / sample.size;
+        ctx.globalAlpha = (.18 + .77 * share) * rest();
+        ctx.lineWidth = Math.max(12, .8 / view.s) * (1 + share);
+        ctx.stroke();
+      }
+    }
     for (const [t, count] of picks) {
       if (t === hover || !seen(t, 200)) continue;
       let r: number;
@@ -768,8 +802,15 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
     setSample(next: GraphSample | null) {
       sample = next?.size ? next : null;
       picks.clear();
+      pairLinks.clear();
       if (sample) {
         const { counts } = sample;
+        for (const e of edges) {
+          const count = sample.joint(e[0], e[1]);
+          if (!count) continue;
+          const list = pairLinks.get(count);
+          if (list) list.push(e); else pairLinks.set(count, [e]);
+        }
         for (const n of solid) {
           const count = counts[indexOf.get(n)!];
           if (count) picks.set(n, count);

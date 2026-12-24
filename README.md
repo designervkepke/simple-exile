@@ -23,7 +23,20 @@ The static site includes a snapshot for Conquerors of Wraeclast on 2026-12-23. E
 
 The snapshot comes from the [PoB Redux build corpus](https://github.com/pobredux/corpus-public) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We extracted and aggregated passive allocations from the [pinned snapshot](https://github.com/pobredux/corpus-public/tree/9101af8bcaac60bc274d40bfe93375b76b92cb20/poe2/conquerors-of-wraeclast/2026-12-23). Only counts and source metadata are served. Each character contributes at most once to a node, across all weapon sets. Ascendancy nodes, class starts and other IDs outside the ordinary tree are excluded.
 
-`getGraph(tree)` caches adjacency and the GGG ID lookup across class views. `getSample` maps one group to node counts. Teal rings show the fraction of that group taking a passive. Folded branches show their highest individual frequency. Build it scores routes by gain per point, using squared pick rates to favour consensus. With explicit features, only relevant nodes receive a smaller popularity bonus. Attribute travel nodes can connect paths, and keystones still require explicit selection.
+`getGraph(tree)` shares adjacency and the GGG ID lookup across class views. Snapshot format 2 stores counts for each passive, each adjacent pair and each pair of notable or keystone nodes. The class start is implicit for all characters. `getSample` maps those counts to one league and ascendancy. The importer counts two nodes as a pair when both appear in a character's allocation, including weapon sets. A pair alone cannot determine purchase order or whether the character used that particular edge.
+
+Teal rings mark popular passives. Folded branches show the highest individual frequency. Turn off Simple view to see teal lines for adjacent pairs. The tooltip shows raw counts. The result reports how many selected nodes and adjacent pairs occur at least once, excluding the class start. Different characters can supply different pairs.
+
+### How routes are scored
+
+Custom keeps the original feature weights. A selected ascendancy uses `lib/ladder-planner.ts` instead. It never uses the manually estimated per-node values in `bonuses.py`.
+
+- For a transition from A to B the estimate is `(count(A,B) + 4 × p(B)) / (count(A) + 4)`, with `p(B) = count(B) / N`. This shrinks estimates from rare neighbours toward B's overall frequency. The confidence factor is `N / (N + 4)`. Four is a smoothing parameter, not extra characters.
+- Each step spends one real passive point. For ranking paths, add a cost of `confidence × (1 − estimate)` and another `confidence` when two observed neighbours never occurred together. An unseen node costs `1 + 3 × confidence` in the search. It can connect targets or satisfy an explicit requirement, but a feature tag alone cannot make it a destination.
+- A node's reward uses its pick rate. For notable passives the rate is averaged with the mean conditional frequency given already selected notable or keystone nodes. Matching features multiply the reward by one plus the number of matches. The survival/damage slider scales it. Generic travel attributes carry no reward unless requested.
+- The planner prioritises requested keystones, then attribute and socket requirements, then first coverage of selected features among observed choices. It compares further routes by cumulative reward divided by cost. Unselected keystones are blocked. Existing allocations can be kept. Skill order and the game export follow the connected route chosen by the planner.
+
+This is a greedy heuristic. It can leave points unused when no eligible destination remains. The sample describes endgame allocations and does not measure DPS, survival or levelling order.
 
 ### Refresh or replace the data
 

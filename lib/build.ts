@@ -12,6 +12,8 @@ export type Attribute = 0 | 1 | 2;
 export interface Build {
   start: number | null;
   taken: ReadonlySet<number>;
+  /** Статистический план уже хранит связный порядок покупки в taken. */
+  ordered?: true;
   /** что выбрано на взятых узлах Attribute */ attributes: ReadonlyMap<number, Attribute>;
 }
 export const EMPTY: Build = { start: null, taken: new Set(), attributes: new Map() };
@@ -100,8 +102,9 @@ export function createRules(tree: TreeData) {
       return build.attributes.get(target) === choice ? build : { ...build, attributes: new Map(build.attributes).set(target, choice) };
     },
     /** Для хранения берём номера GGG: порядок узлов в нашем файле может измениться */
-    pack: ({ start, taken, attributes }: Build) => JSON.stringify({
+    pack: ({ start, taken, attributes, ordered }: Build) => JSON.stringify({
       start: start === null ? null : ids[start], nodes: [...taken].map(i => ids[i]),
+      ordered,
       attributes: Object.fromEntries([...attributes].map(([i, k]) => [ids[i], k])),
     }),
     unpack(text: string | null): Build {
@@ -113,7 +116,16 @@ export function createRules(tree: TreeData) {
         const whole = connected({ start, taken, attributes: new Map() });   // после обновления дерева часть могла оторваться
         const fits = new Set([...whole].slice(0, POINT_LIMIT));   // порядок обхода от старта, поэтому начало списка всегда связно
         const choiceOf = (i: number) => { const k = saved.attributes?.[ids[i]]; return k === 0 || k === 1 || k === 2 ? k : mainOf(start); };
-        return { start, taken: fits, attributes: new Map([...fits].filter(i => hubs.has(i)).map(i => [i, choiceOf(i)])) };
+        const attributes = new Map([...fits].filter(i => hubs.has(i)).map(i => [i, choiceOf(i)]));
+        if (saved.ordered === true && fits.size === taken.size) {
+          const seen = new Set([start]);
+          for (const i of taken) {
+            if (!near[i].some(j => seen.has(j))) break;
+            seen.add(i);
+          }
+          if (seen.size === taken.size + 1) return { start, taken, attributes, ordered: true };
+        }
+        return { start, taken: fits, attributes };
       } catch { return EMPTY; }
     },
   };

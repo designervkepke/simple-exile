@@ -97,7 +97,7 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
       .then(async res => {
         if (!res.ok) throw new Error('Ladder unavailable');
         const data = await res.json();
-        if (!data?.groups?.sc || !data?.groups?.hc || !data.source?.startsWith('https://')) throw new Error('Invalid snapshot');
+        if (data?.version !== 2 || !data.groups?.sc || !data.groups?.hc || !data.source?.startsWith('https://')) throw new Error('Invalid snapshot');
         if (!request.signal.aborted) setLadder(data);
       })
       .catch(() => { if (!request.signal.aborted) setLadder('failed'); });
@@ -119,7 +119,7 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
   const absent: Side | undefined = !bonuses.length ? undefined : !sides.has('survival') ? 'survival' : sides.size === 1 ? 'damage' : undefined;
   const advice = absent && force[absent] ? `You haven't picked any ${absent} features. That's fine, but we recommend adding at least one.`
     // Одни Keystone: подбор только дойдёт до них, а остальные очки потратить будет не на что
-    : keystones.length && !bonuses.length ? `You've only picked keystones. Add some ${(['damage', 'survival'] as const).filter(side => force[side]).join(' and ')} features too, so the rest of your points go to something useful.`
+    : !sample && keystones.length && !bonuses.length ? `You've only picked keystones. Add some ${(['damage', 'survival'] as const).filter(side => force[side]).join(' and ')} features too, so the rest of your points go to something useful.`
     : '';
   /** Гнёзда полезны любой сборке. Молчим, если они уже выбраны или есть в сборке, которую продолжаем */
   const jewels = bonuses.length > 0 && !bonuses.includes(JEWELS) && !(kept && [...build.taken].some(i => tree.nodes[i].k === 'jewel'));
@@ -185,12 +185,23 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
     setChosen(null);
     if (matchMedia(NARROW).matches) setOpen(false);   // на узком экране форма закрывает дерево
     const spent = next.taken.size - (kept ? taken : 0), got = sumAttributes(tree, next);
+    const coverage: string[] = [];
+    if (sample) {
+      const seen = [...next.taken].filter(i => sample.counts[i]).length;
+      const links = tree.edges.filter(([i, j]) => next.taken.has(i) && next.taken.has(j));
+      const together = links.filter(([i, j]) => sample.joint(i, j)).length;
+      coverage.push(`${modes[mode]} ${ascendancy} · ${plural(sample.size, 'tree')}`);
+      if (next.taken.size) coverage.push(`Seen in sample · ${seen}/${next.taken.size} nodes${links.length ? `, ${together}/${links.length} linked pairs` : ''}`);
+    }
     onDone(next, [
       `${plural(spent, 'point')} spent${spent < budget ? `, ${budget - spent} left over` : ''}`,
-      ...(sample ? [`${modes[mode]} ${ascendancy} · ${plural(sample.size, 'tree')}`] : []),
+      ...coverage,
       ...keystones.map(i => `${tree.nodes[i].n}: ${next.taken.has(i) ? 'taken' : 'no points left to reach it'}`),
       ...bonuses.map(title => {
-        const count = tree.bonuses.find(b => b.title === title)!.nodes.filter(i => next.taken.has(i)).length;
+        const nodes = tree.bonuses.find(b => b.title === title)!.nodes;
+        const count = nodes.filter(i => next.taken.has(i)).length;
+        if (sample && !count && !ignored(title) && !nodes.some(i => sample.counts[i])) return `${title} missing from sample`;
+        if (sample && !count && !ignored(title)) return `${title} not reached`;
         if (count && title === JEWELS && limit !== undefined && count < limit) return `${title}: only ${count} of ${limit} fits`;
         return count ? `${title}: ${plural(count, 'node')}` : ignored(title) ? `${title}: skipped, the slider is all ${damage ? 'damage' : 'survival'}` : `${title}: no points left to reach it`;
       }),
@@ -248,7 +259,8 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
             <label htmlFor="plan-ascendancy">Ascendancy</label>
             <Hint title="Ladder passives">
               <p>Pick an ascendancy to see its most popular passives. Each league uses its own sample of up to 100 ladder characters.</p>
-              <p>Build it favours common nodes. Your features take priority, and only the keystones you select can be taken.</p>
+              <p>Build it favours nodes taken together, including notable passives in different branches. Each step costs a point. Rare or unseen paths cost more in the search.</p>
+              <p>Features guide the choice among observed nodes. You can still keep your own nodes, request keystones, attributes or sockets, and cross missing nodes to reach a target.</p>
               <p>Choose Custom to plan without ladder data. Changing the sample leaves your existing tree intact.</p>
               {ladder && ladder !== 'failed' && ladder.source.startsWith('https://github.com/pobredux/corpus-public/') &&
                 <p>Passive counts adapted from the <a href="https://github.com/pobredux/corpus-public" target="_blank" rel="noreferrer">PoB Redux build corpus</a> under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>.</p>}
@@ -271,7 +283,7 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
               <a href={ladder.source} target="_blank" rel="noreferrer" title={ladder.league}>
                 {ladder.sampling === 'ranked' && sample.size === 100 ? 'Top 100' : `Sample · ${sample.size} / 100 trees`} · {ladder.capturedAt}
               </a>
-              <p>Brighter rings mark more popular nodes.</p>
+              <p>Rings show popular nodes. Turn off Simple view to see pairs taken together.</p>
             </> : 'No matching trees. Change league or select Custom.'}
           </div>}
         </div>
@@ -318,7 +330,7 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
             <span id="features-label">Features I want</span>
             <Hint title="Features">
               <p>What your character should be good at, such as Life, Fire Damage or Attack Speed.</p>
-              <p>The build looks for nodes that give these. Nodes for weapons and playstyles you didn&apos;t add are skipped, so add the weapon you use.</p>
+                <p>{sample ? 'The planner looks for each feature in this sample, then favours common routes. A small sample may have few examples of your playstyle.' : 'The build looks for nodes that give these. Nodes for weapons and playstyles you didn’t add are skipped, so add the weapon you use.'}</p>
             </Hint>
           </div>
           <button ref={featuresRef} type="button" className={styles.choose} aria-expanded={listing} aria-controls="features" aria-describedby="features-label" onClick={() => list(!listing)}>Add features</button>
