@@ -7,6 +7,8 @@ import { classTree } from '@/lib/class-tree';
 import ascendancies from '@/lib/ascendancies.json';
 import { getSample, type GraphSample, type Ladder, type Mode } from '@/lib/graph';
 import { importance, makeBuild } from '@/lib/planner';
+import { skillFocus } from '@/lib/skill-focus';
+import SkillPicker, { noSkill, savedSkill } from './SkillPicker';
 import type { Side, TreeData } from '@/lib/tree-types';
 import BonusList from './BonusList';
 import Hint from './Hint';
@@ -21,6 +23,7 @@ interface Props {
   /** какой класс из стоящих на этом старте; undefined: игрок не говорил, а их там два */ classOf: (start: number) => string | undefined;
   onClass: (name: string) => void;
   onSample: (sample: GraphSample | null) => void;
+  onSkill: (matches: ReadonlyMap<number, readonly string[]> | null) => void;
   build: Build;
   /** бонусы, выбранные в фильтре: с них удобно начать */ filter: string[];
   /** Keystone, которые надо взять */ keystones: number[];
@@ -42,13 +45,14 @@ const toNumber = (text: string, max: number) => Math.min(max, Math.max(0, Math.f
 const modes = { sc: 'Softcore', hc: 'Hardcore' };
 const byClass: Record<string, string[]> = ascendancies;
 
-export default function Planner({ base, starts, classOf, onClass, onSample, build, filter, keystones, onKeystones, choosing, onChoosing, onStart, report, onBusy, onDone, children }: Props) {
+export default function Planner({ base, starts, classOf, onClass, onSample, onSkill, build, filter, keystones, onKeystones, choosing, onChoosing, onStart, report, onBusy, onDone, children }: Props) {
   // Компонент появляется только в браузере, после загрузки дерева, поэтому ширину можно спросить сразу
   const [open, setOpen] = useState(() => !matchMedia(NARROW).matches);
   /** класс для следующего подбора, если на дереве сейчас сборка другого; null: тот же */
   const [chosen, setChosen] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode>('sc');
   const [selected, setSelected] = useState('');
+  const [choice, setChoice] = useState(savedSkill);
   const [ladder, setLadder] = useState<Ladder | 'failed' | null>(null);
   /** null: список ещё не трогали, берём бонусы из фильтра */
   const [edited, setBonuses] = useState<string[] | null>(null);
@@ -106,6 +110,8 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
   const sample = useMemo(() => ascendancy && ladder && ladder !== 'failed'
     ? getSample(tree, ladder, mode, ascendancy) : null, [tree, ladder, mode, ascendancy]);
   useEffect(() => onSample(sample), [onSample, sample]);
+  const skill = useMemo(() => choice.name ? skillFocus(tree, choice.name, choice.weapon) : null, [tree, choice]);
+  useEffect(() => onSkill(skill?.matches ?? null), [skill, onSkill]);
   // Продолжая сборку, тратим всё, что осталось
   const budget = kept ? POINT_LIMIT - taken : points === '' ? POINT_LIMIT : toNumber(points, POINT_LIMIT);
   const attributes = wanted.map(text => toNumber(text, 999));
@@ -117,7 +123,7 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
   const sides = new Set(bonuses.map(title => sideOf.get(title)));
   // Стороны, для которой ничего не выбрано, может не хватать. Если ползунок её выключил, игрок так и хотел, и советовать нечего
   const absent: Side | undefined = !bonuses.length ? undefined : !sides.has('survival') ? 'survival' : sides.size === 1 ? 'damage' : undefined;
-  const advice = absent && force[absent] ? `You haven't picked any ${absent} features. That's fine, but we recommend adding at least one.`
+  const advice = skill ? '' : absent && force[absent] ? `You haven't picked any ${absent} features. That's fine, but we recommend adding at least one.`
     // Одни Keystone: подбор только дойдёт до них, а остальные очки потратить будет не на что
     : !sample && keystones.length && !bonuses.length ? `You've only picked keystones. Add some ${(['damage', 'survival'] as const).filter(side => force[side]).join(' and ')} features too, so the rest of your points go to something useful.`
     : '';
@@ -126,8 +132,9 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
   const missing = start === null ? 'Choose a class'
     : !budget ? (kept ? 'No points left to spend' : 'No points to spend')
     : ascendancy && !sample ? needsData ? 'Loading ladder…' : 'Choose another sample'
-    : !sample && !bonuses.length && !keystones.length && !attributes.some(Boolean) ? 'Choose an ascendancy or features'
-    : bonuses.length && bonuses.every(ignored) && !keystones.length && !attributes.some(Boolean) ? `Add a ${damage ? 'damage' : 'survival'} feature or move the slider` : '';
+    : skill && !skill.matches.size && !bonuses.length && !keystones.length ? 'Add features for this skill'
+    : !sample && !skill && !bonuses.length && !keystones.length && !attributes.some(Boolean) ? 'Choose a skill, ascendancy or features'
+    : !skill && bonuses.length && bonuses.every(ignored) && !keystones.length && !attributes.some(Boolean) ? `Add a ${damage ? 'damage' : 'survival'} feature or move the slider` : '';
 
   function list(on: boolean) {
     setListing(on);
@@ -157,8 +164,9 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
   }, [choosing, onChoosing]);
 
   /** Форма как в начале. Класс у готовой сборки свой, его убираем, только пока дерево пустое */
-  const touched = !!ascendancy || mode !== 'sc' || bonuses.length > 0 || keystones.length > 0 || points !== '' || wanted.some(Boolean) || damage !== 50 || kept || chosen !== null || (!taken && start !== null);
+  const touched = !!choice.name || !!choice.weapon || !!ascendancy || mode !== 'sc' || bonuses.length > 0 || keystones.length > 0 || points !== '' || wanted.some(Boolean) || damage !== 50 || kept || chosen !== null || (!taken && start !== null);
   function reset() {
+    setChoice(noSkill);
     setChosen(null);
     setSelected('');
     setMode('sc');
@@ -179,13 +187,17 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
     setListing(false);
     const job = jobRef.current = new AbortController();
     setProgress(0);
-    const next = await makeBuild(tree, { start, keep: kept ? build : undefined, points: budget, bonuses, balance: damage / 100, sockets: limit, keystones, attributes, sample: sample ?? undefined }, job.signal, setProgress);
+    const next = await makeBuild(tree, { start, keep: kept ? build : undefined, points: budget, bonuses, balance: damage / 100, sockets: limit, keystones, attributes, sample: sample ?? undefined, skill: skill ?? undefined }, job.signal, setProgress);
     if (job.signal.aborted || !next) return;
     setProgress(null);
     setChosen(null);
     if (matchMedia(NARROW).matches) setOpen(false);   // на узком экране форма закрывает дерево
     const spent = next.taken.size - (kept ? taken : 0), got = sumAttributes(tree, next);
     const coverage: string[] = [];
+    if (skill) {
+      const count = [...next.taken].filter(i => skill.matches.has(i)).length;
+      coverage.push([skill.gem.name, skill.weapon, count ? plural(count, 'matching passive') : 'No matching passives reached'].filter(Boolean).join(' · '));
+    }
     if (sample) {
       const seen = [...next.taken].filter(i => sample.counts[i]).length;
       const links = tree.edges.filter(([i, j]) => next.taken.has(i) && next.taken.has(j));
@@ -200,6 +212,7 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
       ...bonuses.map(title => {
         const nodes = tree.bonuses.find(b => b.title === title)!.nodes;
         const count = nodes.filter(i => next.taken.has(i)).length;
+        if (skill && !count && !ignored(title)) return `${title} not reached`;
         if (sample && !count && !ignored(title) && !nodes.some(i => sample.counts[i])) return `${title} missing from sample`;
         if (sample && !count && !ignored(title)) return `${title} not reached`;
         if (count && title === JEWELS && limit !== undefined && count < limit) return `${title}: only ${count} of ${limit} fits`;
@@ -287,6 +300,7 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
             </> : 'No matching trees. Change league or select Custom.'}
           </div>}
         </div>
+        <SkillPicker choice={choice} focus={skill} onChange={setChoice} />
         <div className={styles.field}>
           <div className={styles.check}>
             <label>
@@ -330,7 +344,7 @@ export default function Planner({ base, starts, classOf, onClass, onSample, buil
             <span id="features-label">Features I want</span>
             <Hint title="Features">
               <p>What your character should be good at, such as Life, Fire Damage or Attack Speed.</p>
-                <p>{sample ? 'The planner looks for each feature in this sample, then favours common routes. A small sample may have few examples of your playstyle.' : 'The build looks for nodes that give these. Nodes for weapons and playstyles you didn’t add are skipped, so add the weapon you use.'}</p>
+                <p>{skill ? 'Choose extra priorities such as Evasion or Energy Shield. The main skill already covers its own damage and weapon modifiers.' : sample ? 'The planner looks for each feature in this sample, then favours common routes. A small sample may have few examples of your playstyle.' : 'The build looks for nodes that give these. Nodes for weapons and playstyles you didn’t add are skipped, so add the weapon you use.'}</p>
             </Hint>
           </div>
           <button ref={featuresRef} type="button" className={styles.choose} aria-expanded={listing} aria-controls="features" aria-describedby="features-label" onClick={() => list(!listing)}>Add features</button>

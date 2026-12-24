@@ -3,11 +3,15 @@ import type { TreeData } from './tree-types';
 const MARKUP = /\[(?:[^\]|]*\|)?([^\]]*)\]/g;   // [Id|Текст] и [Текст]
 const cache = new WeakMap<TreeData, string[]>();
 
+export function modifierText(text: string) {
+  return text.replace(MARKUP, '$1').replace(/\s+/g, ' ').trim();
+}
+
 /** Название и эффекты каждого узла одной строкой, без разметки */
 function textsOf(tree: TreeData) {
   let texts = cache.get(tree);
   if (!texts) {
-    texts = tree.nodes.map(n => n.k === 'mastery' || n.k === 'start' ? '' : [n.n, ...n.s ?? []].join(' ').replace(MARKUP, '$1').replace(/\s+/g, ' ').toLowerCase());
+    texts = tree.nodes.map(n => n.k === 'mastery' || n.k === 'start' ? '' : modifierText([n.n, ...n.s ?? []].join(' ')).toLowerCase());
     cache.set(tree, texts);
   }
   return texts;

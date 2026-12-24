@@ -1,6 +1,7 @@
 import { ATTRIBUTES, EMPTY, POINT_LIMIT, sumAttributes, type Attribute, type Build } from './build';
 import { getGraph, type GraphSample } from './graph';
 import { ladderSearch } from './ladder-planner';
+import type { SkillFocus } from './skill-focus';
 import type { Side, TreeData } from './tree-types';
 
 /** Чего хочет игрок */
@@ -8,6 +9,8 @@ export interface Wish {
   start: number;
   /** Статистика одной лиги и одного восхождения, если игрок включил её */
   sample?: GraphSample;
+  /** Одни и те же строки эффектов для подсветки и построения маршрута. */
+  skill?: SkillFocus;
   /** сборка, которую надо сохранить и продолжить; без неё начинаем с нуля */ keep?: Build;
   /** сколько очков можно потратить */ points: number;
   /** названия бонусов из фильтра */ bonuses: string[];
@@ -63,7 +66,7 @@ export function* search(tree: TreeData, wish: Wish): Generator<number, Build, bo
   const share = new Float64Array(N).fill(1);
   for (const i of tree.sides.survival) share[i] = force.survival;
   for (const i of tree.sides.damage) share[i] = force.damage;
-  if (sample) {
+  if (sample || wish.skill) {
     const features = asked.filter(b => !b.side || force[b.side]);
     return yield* ladderSearch(tree, wish, sample, features, share, useless);
   }

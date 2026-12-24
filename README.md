@@ -4,6 +4,7 @@ A passive tree for people just starting out in Path of Exile 2: https://simpleex
 
 - The whole tree is folded into named branches with plain explanations.
 - Say what you want your character to be good at, and it builds a tree that fits your points.
+- Pick a main skill and weapon to highlight compatible modifiers and plan around them.
 - Skill order shows which node to take next.
 - Use in game downloads the tree as a file for the game's Build Planner.
 - Select a class, its ascendancy and Softcore or Hardcore to see popular passives. Choose Custom to turn off ladder weighting.
@@ -17,6 +18,18 @@ npm run dev
 
 After a game patch, `npm run data` downloads the tree again (needs Python and Pillow).
 
+## Main skill and weapon
+
+Search **Main skill** by name or tag, then click a result or press Enter. The picker supplies the first valid weapon when needed. Change it in **Weapon**. Selecting a weapon first limits the list to compatible skills. Clearing just the gem keeps the weapon filter. **Reset skill** clears both. The browser remembers this selection locally.
+
+Pink rings mark passives with a matching effect. In Simple view, hover a branch to see the number of matches and expand it for the individual effects. Teal shows the league sample. Gold shows allocated passives. Changing the gem or weapon immediately updates the preview. **Build it** calculates a route. **Continue my current build** keeps allocated nodes. The game export contains the resulting passives in order.
+
+The static catalogue contains 290 engravable skill and spirit gems and 19 equipment choices from [Path of Building 2 v0.27.0](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/fe64d19f40608af7595d4a737441c7651aa33e2f/src/Data). Gem and skill data © Grinding Gear Games. To regenerate it, run `npm run data:skills` or `npm run data:skills -- path/to/PoB/src` with a local directory containing Data. The importer checks the pinned input files. Support gems and tier-zero grants from equipment or ascendancies are excluded.
+
+`lib/skill-focus.ts` checks each modifier separately against the gem, its effects, its summons and equipment restrictions. A modifier may affect one part of a skill. The matcher skips many conditional effects and cannot infer actual gear, support gems, conversions or combat state. An untyped attack can benefit from physical damage if the weapon has physical damage. Keystones still require manual selection.
+
+With a main skill, the graph ranks eligible goals by relevance and path cost. Utility, direct and specialised effects have base scores of 1, 2 and 3. Defence starts at 2. Further investment in either direction has diminishing returns. The balance slider and explicit feature requests adjust these scores. Ascendancy evidence multiplies reward by 1 plus the observed affinity and adds half of the usual statistical travel penalty. The sample covers all builds of the ascendancy. A matching passive outside it remains eligible. Unrelated offensive nodes can connect other goals. These scores estimate relevance and do not predict DPS.
+
 ## Ladder planner
 
 The static site includes a snapshot for Conquerors of Wraeclast on 2026-12-23. Each of the 27 ascendancies has eight Softcore and four Hardcore trees. These are ladder samples with no individual ranks. The sample size is shown against a target of 100. SSF and unascended characters are excluded. Popularity describes the sample, not the strength of a passive.
@@ -29,7 +42,7 @@ Teal rings mark popular passives. Folded branches show the highest individual fr
 
 ### How routes are scored
 
-Custom keeps the original feature weights. A selected ascendancy uses `lib/ladder-planner.ts` instead. It never uses the manually estimated per-node values in `bonuses.py`.
+With the main skill blank, Custom keeps the original feature weights. A selected ascendancy uses `lib/ladder-planner.ts` and the following rules. It never uses the manually estimated per-node values in `bonuses.py`.
 
 - For a transition from A to B the estimate is `(count(A,B) + 4 × p(B)) / (count(A) + 4)`, with `p(B) = count(B) / N`. This shrinks estimates from rare neighbours toward B's overall frequency. The confidence factor is `N / (N + 4)`. Four is a smoothing parameter, not extra characters.
 - Each step spends one real passive point. For ranking paths, add a cost of `confidence × (1 − estimate)` and another `confidence` when two observed neighbours never occurred together. An unseen node costs `1 + 3 × confidence` in the search. It can connect targets or satisfy an explicit requirement, but a feature tag alone cannot make it a destination.

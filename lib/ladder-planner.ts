@@ -79,13 +79,14 @@ function findRoute(
   return route.reverse();
 }
 
-/** Для режима с выборкой баллы из bonuses.py вообще не используются. */
+/** При выборе умения или выборки баллы из bonuses.py не используются. */
 export function* ladderSearch(
-  tree: TreeData, wish: Wish, sample: GraphSample,
+  tree: TreeData, wish: Wish, sample: GraphSample | undefined,
   features: BonusData[], share: Float64Array, incompatible: Set<number>,
 ): Generator<number, Build, boolean | undefined> {
-  const { nodes } = tree, { start } = wish, { counts } = sample;
-  if (sample.start !== start) throw new Error('Ladder sample belongs to a different class start');
+  const { nodes } = tree, { start, skill } = wish;
+  if (sample && sample.start !== start) throw new Error('Ladder sample belongs to a different class start');
+  const counts = sample?.counts ?? new Uint8Array(nodes.length);
   const kept = wish.keep?.start === start ? wish.keep : EMPTY;
   const taken = new Set(orderOf(tree, kept));
   const roots = new Set([start, ...taken]);
@@ -95,25 +96,36 @@ export function* ladderSearch(
   const jewel = nodes.map(n => n.k === 'jewel');
   const anchors = nodes.map(n => n.k === 'notable' || n.k === 'keystone');
   const allowed = nodes.map((n, i) => n.k !== 'mastery' && n.k !== 'start' && (n.k !== 'keystone' || wanted.has(i)));
+  // В выборке всего восхождения может не быть этого камня. Эффект умения
+  // остаётся доступен, а наблюдаемые переходы дают преимущество среди путей.
   const edges = getGraph(tree).near.map((list, i) => list.filter(j => allowed[j]).map(to => ({
-    to, cost: linkCost(sample, i, to),
+    to, cost: sample ? 1 + (linkCost(sample, i, to) - 1) * (skill ? .5 : 1) : 1,
   })));
   const matches: number[][] = nodes.map(() => []);
-  features.forEach((f, k) => f.nodes.forEach(i => { if (!incompatible.has(i)) matches[i].push(k); }));
-  const relevant = nodes.flatMap((_, i) => allowed[i] && (counts[i] || wanted.has(i) || jewel[i] || hub.has(i) || nodes[i].a) ? [i] : []);
+  features.forEach((f, k) => f.nodes.forEach(i => {
+    if (skill && (f.group === 'Weapons' || f.group === 'Damage' || f.title === 'Cast Speed' || f.title === 'Attack Speed') && !skill.strength[i]) return;
+    if (!incompatible.has(i) || skill?.strength[i]) matches[i].push(k);
+  }));
+  const defense = new Set(tree.sides.survival.filter(i => !incompatible.has(i)));
+  const relevant = nodes.flatMap((_, i) => allowed[i] && (counts[i] || wanted.has(i) || jewel[i] || hub.has(i) || nodes[i].a ||
+    skill && (skill.strength[i] || defense.has(i) || matches[i].length)) ? [i] : []);
   const reward = new Float64Array(nodes.length);
   const priority = new Int8Array(nodes.length).fill(-1);
   const covered = new Set<number>();
   const context = new Float64Array(nodes.length);
   const fixed = sumAttributes(tree, kept);
   let spare = 0, sockets = wish.sockets ?? Infinity, anchorCount = 0;
+  const balance = wish.balance ?? .5;
+  let boosted = 0, protectedNodes = 0;
 
   // Пары заметных умений есть даже между разными ветками. Учитываем их
   // при продолжении ручной сборки и после каждого нового выбора.
   function include(i: number) {
     for (const k of matches[i]) covered.add(k);
     if (jewel[i]) sockets = Math.max(0, sockets - 1);
-    if (anchors[i] && counts[i]) {
+    if (skill?.strength[i]) boosted++;
+    else if (defense.has(i)) protectedNodes++;
+    if (sample && anchors[i] && counts[i]) {
       anchorCount++;
       for (const j of relevant) if (anchors[j]) context[j] += conditional(sample, i, j);
     }
@@ -127,16 +139,30 @@ export function* ladderSearch(
       if (taken.has(i)) continue;
       const stats = need && (hub.has(i) || nodes[i].a?.some((v, k) => v > 0 && missing[k] > 0));
       const requested = stats || (jewel[i] && sockets > 0 && Number.isFinite(sockets));
-      const eligible = counts[i] && share[i] && (!features.length || !incompatible.has(i)) &&
-        (!hub.has(i) || matches[i].length);
-      // Нулевая частота исключает самостоятельную цель даже при совпадении
-      // тега. Исключения: точные требования к характеристикам, гнёздам и Keystone.
-      priority[i] = wanted.has(i) ? 3 : requested ? 2 : !eligible ? -1
-        : matches[i].some(k => !covered.has(k)) ? 1 : 0;
-      const frequency = counts[i] / sample.size;
+      const frequency = sample ? counts[i] / sample.size : 0;
       const affinity = anchorCount && anchors[i] ? context[i] / anchorCount : frequency;
+      const evidence = (frequency + affinity) / 2;
       const preference = matches[i].length ? 1 + matches[i].length : 1;
-      reward[i] = eligible ? (frequency + affinity) / 2 * preference * share[i] : 0;
+      if (skill) {
+        // Отдельно насыщаем подходящие камню и защитные ветки. Популярность
+        // чужой атакующей механики не делает её целью, но через неё можно пройти.
+        const power = skill.strength[i];
+        const offense = power && balance > 0;
+        const guard = defense.has(i) && balance < 1;
+        // На середине шкалы обычный прямой бонус (2) и защита равны.
+        const value = offense ? power * Math.min(1, 2 * balance) / Math.sqrt(1 + boosted / 8)
+          : guard ? 2 * Math.min(1, 2 - 2 * balance) / Math.sqrt(1 + protectedNodes / 8)
+          : matches[i].length ? share[i] : 0;
+        reward[i] = value * preference * (1 + evidence);
+        priority[i] = wanted.has(i) ? 3 : requested ? 2 : !reward[i] ? -1
+          : (!boosted && offense) || matches[i].some(k => !covered.has(k)) ? 1 : 0;
+      } else {
+        const eligible = counts[i] && share[i] && (!features.length || !incompatible.has(i)) &&
+          (!hub.has(i) || matches[i].length);
+        priority[i] = wanted.has(i) ? 3 : requested ? 2 : !eligible ? -1
+          : matches[i].some(k => !covered.has(k)) ? 1 : 0;
+        reward[i] = eligible ? evidence * preference * share[i] : 0;
+      }
     }
     const route = findRoute(roots, budget - taken.size, sockets, edges, jewel, reward, priority);
     if (!route.length) break;

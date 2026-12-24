@@ -8,6 +8,7 @@
     "start": "next start",
     "test": "tsc --target es2022 --module commonjs --outDir .test-build --skipLibCheck --strict --resolveJsonModule --esModuleInterop lib/planner.ts lib/order.ts lib/class-tree.ts && node --test tests/*.test.mjs",
     "data": "python scripts/build-tree.py",
+    "data:skills": "node scripts/import-skill-gems.mjs",
     "ladder": "node scripts/ladder.mjs",
     "ladder:corpus": "node scripts/import-corpus.mjs .corpus.json && node scripts/ladder.mjs .corpus.json"
   },

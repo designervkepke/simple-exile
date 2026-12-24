@@ -1,9 +1,10 @@
 import { ATTRIBUTES, EMPTY, POINT_LIMIT, type Build, type Plan, type Rules } from './build';
 import type { GraphSample } from './graph';
+import { modifierText } from './tree-search';
 import type { ClusterData, Edge, Rect, SolidKind, SolidNode, TreeData, TreeNode } from './tree-types';
 
 /** Что показать в подсказке и где */
-export interface Hover { title: string; lines: string[]; total?: { caption: string; lines: string[] }; action?: string; usage?: string; x: number; y: number }
+export interface Hover { title: string; lines: string[]; total?: { caption: string; lines: string[] }; action?: string; usage?: string; skill?: string; x: number; y: number }
 
 type Point = { x: number; y: number };
 
@@ -201,6 +202,23 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
 
   /** Свёрнутая ветка, внутри которой спрятан узел */
   const foldedInto = (n: TreeNode) => { const c = owner.get(n); return c && !c.open && !wanted ? c : undefined; };
+
+  // В свёрнутой ветке считаем только те совпадения, которые видны при текущем поиске и фильтре.
+  let skillMatches: ReadonlyMap<number, readonly string[]> | null = null;
+  const skillHints = new Map<Target, string>();
+  function refreshSkill() {
+    skillHints.clear();
+    if (!skillMatches) return;
+    const counts = new Map<Cluster, number>();
+    for (const [i, reasons] of skillMatches) {
+      const n = nodes[i];
+      if (!n || !isSolid(n) || (kept && !kept.has(n)) || (found && !found.has(n))) continue;
+      skillHints.set(n, ['Main skill', ...reasons].join(' · '));
+      const c = owner.get(n);
+      if (c) counts.set(c, (counts.get(c) ?? 0) + 1);
+    }
+    for (const [c, count] of counts) skillHints.set(c, `Main skill · ${count} of ${c.members.length} nodes`);
+  }
 
   let sample: GraphSample | null = null;
   // В свёрнутой ветке показываем самый популярный узел. Одного героя нельзя считать несколько раз.
@@ -405,6 +423,10 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
     ctx.restore();
   }
 
+  const popularityWidth = (share: number) => Math.max(5, .65 / view.s) * (1 + 1.6 * share);
+  const markerRadius = (t: Target, near: number) => t.k === 'cluster' ? CLUSTER_R + 16
+    : DOT[t.k] + (RADIUS[t.k] - DOT[t.k]) * near + 5;
+
   /** Бирюзовый ободок виден и у точек вдали, и у иконок вблизи. Золотые кольца сборки важнее. */
   function drawPopularity(near: number, seen: (p: Point, margin: number) => boolean) {
     if (!sample || wanted || building) return;
@@ -427,19 +449,36 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
     }
     for (const [t, count] of picks) {
       if (t === hover || !seen(t, 200)) continue;
-      let r: number;
       if (t.k === 'cluster') {
         if (t.open || t.hidden || t.taken.size || t.members.some(n => path.has(n)) || (found && !t.hits?.size)) continue;
-        r = CLUSTER_R + 16;
       } else {
         if (foldedInto(t) || isTaken(t) || path.has(t) || isHidden(t) || isMuted(t) || (found && !found.has(t))) continue;
-        r = DOT[t.k] + (RADIUS[t.k] - DOT[t.k]) * near + 5;
       }
       const share = count / sample.size;
       ctx.globalAlpha = (.22 + .78 * share) * lightOf(t);
-      ctx.lineWidth = Math.max(5, .65 / view.s) * (1 + 1.6 * share);
+      ctx.lineWidth = popularityWidth(share);
       ctx.beginPath();
-      ctx.arc(t.x, t.y, r + ctx.lineWidth / 2, 0, 2 * Math.PI);
+      ctx.arc(t.x, t.y, markerRadius(t, near) + ctx.lineWidth / 2, 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Кольцо умения снаружи бирюзового или золотого. Даже при затемнении сборки видны альтернативы. */
+  function drawSkill(near: number, seen: (p: Point, margin: number) => boolean) {
+    if (!skillHints.size || wanted || building) return;
+    ctx.save();
+    ctx.strokeStyle = '#ff80cf';
+    ctx.lineWidth = Math.max(7, 1.45 / view.s);
+    for (const t of skillHints.keys()) {
+      if (!seen(t, 260) || (t.k === 'cluster' ? t.open || t.hidden : foldedInto(t))) continue;
+      const mine = t.k === 'cluster' ? t.taken.size > 0 : isTaken(t);
+      const count = picks.get(t);
+      const gap = mine ? Math.max(7, 1 / view.s) : sample && count ? popularityWidth(count / sample.size) : 0;
+      const r = markerRadius(t, near) + gap + Math.max(3, .45 / view.s) + ctx.lineWidth / 2;
+      ctx.globalAlpha = mine || t === hover ? 1 : .6 + .4 * lightOf(t);
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, r, 0, 2 * Math.PI);
       ctx.stroke();
     }
     ctx.restore();
@@ -520,6 +559,7 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
     ctx.stroke();
     ctx.globalAlpha = 1;
     drawPopularity(near, seen);
+    drawSkill(near, seen);
 
     if (hover) {
       ctx.beginPath();
@@ -656,10 +696,18 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
     }
     if (!target) return;
     const own = target.k === 'cluster' ? undefined : attributeOf(target);
-    const usage = usageOf(target);
-    if (target.k !== 'cluster') onHover({ title: own === undefined ? target.n ?? '' : ATTRIBUTES[own], lines: [...own === undefined ? target.s ?? [] : [`+5 to [${ATTRIBUTES[own]}]`], ...wanted ? [] : stepOf(indexOf.get(target)!)], action: wanted ? (wanted.has(indexOf.get(target)!) ? 'Click to remove from the list' : 'Click to add to the list') : plan ? priceOf(plan, target) : undefined, usage, x, y });
-    else if (target.open) onHover({ title: target.title, lines: [], action: 'Click to collapse', usage, x, y });
-    else onHover({ title: target.title, lines: [target.hint, ...target.hits ? [`${target.hits.size} of ${target.members.length} nodes match`] : [], ...target.taken.size ? [`${target.taken.size} of ${target.members.length} nodes taken`] : []], total: { caption: `All ${target.members.length} nodes together:`, lines: target.total }, action: 'Click to expand', usage, x, y });
+    const info = { usage: usageOf(target), skill: wanted ? undefined : skillHints.get(target), x, y };
+    if (target.k !== 'cluster') {
+      const i = indexOf.get(target)!;
+      const stats = own === undefined ? target.s ?? [] : [`+5 to [${ATTRIBUTES[own]}]`];
+      // The matching modifiers are already listed in pink. Keep every other line visible, including drawbacks.
+      const reasons = info.skill && skillMatches?.get(i);
+      const rest = reasons ? stats.filter(s => !reasons.includes(modifierText(s))) : stats;
+      onHover({ title: own === undefined ? target.n ?? '' : ATTRIBUTES[own], lines: [...rest, ...wanted ? [] : stepOf(i)],
+        action: wanted ? (wanted.has(i) ? 'Click to remove from the list' : 'Click to add to the list') : plan ? priceOf(plan, target) : undefined, ...info });
+    }
+    else if (target.open) onHover({ title: target.title, lines: [], action: 'Click to collapse', ...info });
+    else onHover({ title: target.title, lines: [target.hint, ...target.hits ? [`${target.hits.size} of ${target.members.length} nodes match`] : [], ...target.taken.size ? [`${target.taken.size} of ${target.members.length} nodes taken`] : []], total: { caption: `All ${target.members.length} nodes together:`, lines: target.total }, action: 'Click to expand', ...info });
   }
   function press(target: Target | null, x: number, y: number, touch: boolean) {
     if (target?.k !== 'cluster') {
@@ -785,6 +833,7 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
       const pickNodes = (ids: Set<number> | null) => ids && new Set([...ids].map(i => nodes[i]));
       kept = pickNodes(keep);
       found = pickNodes(find);
+      refreshSkill();
       for (const c of clusters) {
         c.hidden = c.members.every(isHidden);
         c.hits = kept || found ? new Set(c.members.filter(n => (!kept || kept.has(n)) && (!found || found.has(n)))) : null;
@@ -796,6 +845,12 @@ export function createTreeView(canvas: HTMLCanvasElement, tree: TreeData, rules:
     /** У класса часть узлов своя: меняются название, эффекты и иконка, а место и вид те же */
     setNodes(next: TreeNode[]) {
       next.forEach((n, i) => Object.assign(nodes[i], n));
+      point(hover, last.x, last.y, true);
+      draw();
+    },
+    setSkill(matches: ReadonlyMap<number, readonly string[]> | null) {
+      skillMatches = matches;
+      refreshSkill();
       point(hover, last.x, last.y, true);
       draw();
     },
